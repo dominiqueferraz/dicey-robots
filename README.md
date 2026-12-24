@@ -2,6 +2,10 @@
 
 This Flutter game uses Dart package `dicey_robots` and bundle ID `group.kleinfour.games.diceyrobots` on both iOS and Android. It adapts the supplied Dice Mech Duel prototype into a portrait game. The project was generated from `../tools/flutter-template`.
 
+## Campaign design
+
+The [game design](docs/game-design.md) covers the world, mecha, combat and campaign progression. [Chapter 1 · Awakening](docs/awakening.md) follows the first expedition from the opening scene through the boss and its aftermath. Both describe proposed campaign content. The current build contains the duel below.
+
 ## Playing a duel
 
 Pilot Magpie (60 HP) against Anvil (100 HP). Each bubble shows the move name, damage after defenses and block or guard. Small orange numbers beside health show the damage each robot will take. Combo damage is included in the total.
