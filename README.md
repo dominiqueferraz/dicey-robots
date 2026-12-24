@@ -1,0 +1,84 @@
+# Dicey Robots
+
+This Flutter game uses Dart package `dicey_robots` and bundle ID `group.kleinfour.games.diceyrobots` on both iOS and Android. It adapts the supplied Dice Mech Duel prototype into a portrait game. The project was generated from `../tools/flutter-template`.
+
+## Playing a duel
+
+Pilot Magpie (60 HP) against Anvil (100 HP). Each bubble shows the move name, damage after defenses and block or guard. Small orange numbers beside health show the damage each robot will take. Combo damage is included in the total.
+
+Tap Anvil’s bubble to expand it with the original attack strength and next move. The small dice below your hand show the five upcoming replacements. This forecast stays open across turns until you collapse it. The gear opens the guide, turn number and restart option.
+
+Tap a die and a weapon, or drag it into place. Tap a loaded die to return it. Select a die to reveal the minus and plus controls for tuning. You have two pips per turn. Moving back toward the original value refunds the cost.
+
+Reroll up to twice per turn without attacking. Loaded dice stay put. Select a die and tap Hold to protect it in the tray, or Release to roll it again. Loading a held die removes the manual hold. Each free die gets an independent roll from 1 to 6, which may repeat its current value. This resets its tuning cost. Holds expire after the last roll or at the end of the turn. The replacement queue only advances when you spend dice.
+
+Each weapon has two sockets. Its icon and name stay visible when both sockets are full. Fist damage loses the enemy’s guard once. The cannon accepts 4–6 and ignores guard. Shield dice absorb incoming hits. You act first, so a knockout prevents retaliation. Tap the arena to speed up playback.
+
+The dice beneath each combo show one possible pattern. White dice match loaded faces and gray dice suggest what to add. Any faces that fit the pattern count. Only loaded dice contribute. Available matches expand to show the pattern name, bonus damage and actual matching dice. Teal marks a ready combo. Gold marks the active combo. Tap a ready combo to select it or tap the gold one to save it for later. Tap an unavailable combo to see the requirements. A dimmed combo is spent. Each can fire once. Unused dice retain their tuned values next turn. The queue replaces spent dice in original hand order.
+
+## Prototype analysis and port
+
+The key decision is whether to spend a high die now or keep it for a later pattern. Five visible replacements and two visible enemy moves make that choice predictable. Anvil cycles through Punch, Cannon, Brace and Slam. After each cycle, damaging moves gain three attack points. The original enemy and single duel are retained. The two optional rerolls per turn make combos easier to assemble. The prototype’s bot results are simulations, with no measured human win rate.
+
+- [Fight rules](lib/fight.dart) implement the seeded twelve-die bag, move schedule, finishers, damage preview and local save format. The turn commits before animation so closing the app during playback resumes after that turn.
+- [Flutter board](lib/main.dart) handles input, layout, health, the damage preview and local preferences. Browser saves are separate. This build is silent.
+- [Arena bridge](lib/arena.dart) loads the articulated mechs, layered city and combat choreography into an offline platform WebView. The renderer receives a resolved turn and reports intermediate health for display. No web server or Node installation is required.
+- [Rule tests](test/fight_test.dart) include the TypeScript seed 42 sequence across two bags. [Widget tests](test/widget_test.dart) exercise compact phones, larger phones and tablets. [Device test](integration_test/duel_test.dart) exercises a live WebView and verifies cannon playback and combo selection.
+
+The launcher icon is derived from the supplied orange die SVG. Barlow and Big Shoulders are distributed under the [Barlow license](fonts/barlow-OFL.txt) and [Big Shoulders license](fonts/bigshoulders-OFL.txt).
+
+## Develop and test
+
+Use Flutter 3.50.x, Python 3.8+, and Git on macOS. iOS builds require Xcode and Android builds require the Android SDK. Run these commands from the project root.
+
+```sh
+bin/flutter doctor
+bin/flutter pub get
+bin/flutter analyze
+bin/test
+bin/flutter devices
+bin/flutter test integration_test/duel_test.dart --flavor 'Dicey Robots' -d <ios-simulator-id>
+```
+
+The launcher finds Flutter on PATH or in `FLUTTER_ROOT`. Use it for Flutter commands and plugin generation. It prepares a shared Flutter tool so Xcode uses the named app target for plugin registration and prepares framework headers before signing.
+
+```sh
+# iOS
+bin/flutter run --flavor 'Dicey Robots' -d <ios-device-id>
+
+# Android
+bin/flutter run -d <android-device-id>
+bin/storage apk
+```
+
+Both apps start in portrait orientation. Configure an Android release keystore before distributing a release APK or app bundle.
+
+## Local storage
+
+Include one screenshot of each completed app feature or visible fix in the final response. Show the running app and keep the image accessible after worktree cleanup. Leave bulk capture flags off. Save other visualisations only when explicitly requested or strictly necessary.
+
+If a check needs temporary files, run `bin/storage capture -- COMMAND`. It runs in a fresh working directory with `CAPTURE_DIR` and `TMPDIR` pointing there. Use absolute paths for tools outside that directory. Inspect the results within the command. The directory is removed on success or failure. Files on devices and writes to other locations are outside its scope.
+
+For a feature screenshot, choose a new subdirectory under the task’s writable output directory outside the checkout. Use `bin/storage capture --keep NAME DESTINATION -- COMMAND`. The command must create the named file in the temporary directory. Only explicitly named PNG, JPG and WebP files are copied to a new destination outside the checkout. Keep originals and baselines separate.
+
+Use `bin/storage apk` for ARM64 or add `--target android-x64` for x86-64. It keeps the installable `build/app/outputs/flutter-apk/app-debug.apk`. After a verified build in Git, it removes idle generated debug native libraries and an identical Gradle APK when safe. Use `--keep-intermediates` for incremental debugging. Use normal Flutter commands for releases and multi-architecture checks.
+
+The Gradle wrapper uses the binary distribution. Matching Flutter launcher and SDK versions share one compiled tool across worktrees under `~/Library/Caches/GameArtifacts/flutter-tool`. If the shared cache is read-only, the launcher reuses a matching snapshot or builds in `.dart_tool/flutter-tool`. Xcode archive intermediates are temporary. The verified archive and build history survive cleanup.
+
+Preview checkout-specific caches and Xcode intermediates with `bin/storage clean`. Inspect the list and run `bin/storage clean --apply` only while idle. Cleanup uses Git and `lsof`. Storage commands warn below 75 GiB free.
+
+## iOS archives
+
+Before building, `bin/archive` runs `bin/check-archive` to check the Flutter test suite and local README links. Run it separately to diagnose failures without creating an archive or counting a test build. Extend `bin/check-archive` when adding release checks. Use `bin/archive --skip-checks` to bypass these checks for one build. Archive verification still runs.
+
+Set your Apple developer team in `ios/Flutter/Signing.local.xcconfig` for signed device builds. Git ignores this file.
+
+```xcconfig
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+```
+
+Run `bin/archive --no-codesign` to build and verify a local unsigned archive. Run `bin/archive` for a development-signed archive, or `bin/archive --open` to open the verified result in Xcode Organizer. Archives are saved under `~/Developer/GameArtifacts/group.kleinfour.games.diceyrobots/archives/`. The script checks the scheme, product, bundle ID, version, and build number. For signed archives it also checks the embedded provisioning profile exists and verifies the code signature.
+
+The next build number starts above the highest saved or verified build, counting each still-pending test run that observed compilation. Linked Git worktrees share history in the primary checkout's `build/ios/archive-history.jsonl`. Before Git initialization the history lives in the project itself. Unsigned previews leave the version and compilation count available for the next signed archive.
+
+The initial version in `pubspec.yaml` is `0.1.0+1`. A fresh project starts at build 1, and each recorded test compilation advances the next archive number. Use `--patch`, `--minor`, or `--major` for a version bump. Minor and major bumps prompt for confirmation. A verified signed archive normally saves its version and build number to `pubspec.yaml`. For explicit overrides, use `--version` or `--build-number` and add `--save-version` to save the override.

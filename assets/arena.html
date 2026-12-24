@@ -1,0 +1,76 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+body {margin:0;overflow:hidden;background:#34374d;font:bold 22px sans-serif;color:#1b2124}
+canvas {display:block;width:100vw;height:100vh}
+span,b {position:absolute;transform:translateX(-50%);text-shadow:0 2px white;white-space:nowrap}
+span {animation:fade 1s forwards}
+b {top:4%;left:50%;text-transform:uppercase}
+@keyframes fade {to{margin-top:-35px;opacity:0}}
+</style>
+<canvas></canvas><b></b>
+<script>
+/*renderer*/
+const me=Robots.magpie(), foe=Robots.anvil();
+const yard=Yard.make(document.querySelector('canvas'),{list:[foe,me]});
+let shown, last=0;
+const battle=Battle.make(yard,{
+  hp(hp,foe){shown={hp,foe}; Duel.postMessage(JSON.stringify(shown))},
+  call(text){document.querySelector('b').textContent=text},
+  pop(robot,text,small){
+    const p=yard.toPage(battle.head(robot)), el=document.createElement('span');
+    el.textContent=text;
+    const pad=small?65:20;
+    el.style.left=Math.max(pad,Math.min(innerWidth-pad,p.x))+'px';
+    el.style.top=Math.max(40,p.y)+'px';
+    if(small)el.style.fontSize='15px';
+    document.body.append(el);
+    setTimeout(()=>el.remove(),1050);
+  }
+},me,foe);
+function resize(){
+  yard.size();
+  yard.draw();
+  // Publish resting head positions once per viewport, never during idle bobbing.
+  const unit = yard.toPage({x:1,y:0}).x-yard.toPage({x:0,y:0}).x;
+  const anchors = [me,foe].map((robot,i)=>{
+    const point=yard.toPage(battle.head(robot));
+    const clearance = i === 0 ? .18 : .84;
+    return [point.x / innerWidth, (point.y - unit * clearance) / innerHeight];
+  });
+  Duel.postMessage(JSON.stringify({anchors}));
+}
+addEventListener('resize',resize);
+resize();
+async function frame(t){
+  // Catch up after slow WebView paints without giving the physics a large
+  // time step. Let chained animation promises advance between substeps.
+  let remaining = last ? Math.min(.5,(t-last)/1000) : 0;
+  last=t;
+  if(shown){
+    while(remaining>0){
+      const dt=Math.min(1/30,remaining);
+      battle.step(dt,shown.hp,shown.foe);
+      remaining-=dt;
+      if(remaining>0) await Promise.resolve();
+    }
+    yard.draw();
+  }
+  requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange',()=>{last=0});
+function display(state,reset){
+  shown=state;
+  if(reset)battle.reset(state.hp,state.foe);
+  battle.show(state.loads,state.move);
+  yard.draw();
+}
+async function play(state,result,faces){
+  Battle.fast(false);
+  display(state,false);
+  try {await battle.play(result,state,faces)}
+  finally {Battle.fast(false);Duel.postMessage('done')}
+}
+requestAnimationFrame(frame);
+Duel.postMessage('ready');
+</script>

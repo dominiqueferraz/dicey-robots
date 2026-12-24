@@ -1,0 +1,361 @@
+import 'package:dicey_robots/fight.dart';
+import 'package:dicey_robots/main.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Finder get readyPatterns =>
+    find.byWidgetPredicate((widget) => widget is DicePattern && widget.ready);
+
+void expectUniformComboDice(WidgetTester tester) {
+  final dice = find.descendant(
+    of: find.byType(DicePattern),
+    matching: find.byType(Cube),
+  );
+  final sizes = [
+    for (final die in dice.evaluate()) die.renderObject!.paintBounds.size,
+  ];
+  expect(sizes.length, greaterThanOrEqualTo(21));
+  expect(sizes.toSet(), hasLength(1));
+}
+
+void main() {
+  test('combo suggestions count each loaded die once', () {
+    DicePattern preview(Finish f) =>
+        DicePattern.preview(f, null, [6, 6, 4], active: false, ready: false);
+    expect(preview(Finish.house).faces, [6, 6, 6, 4, 4]);
+    expect(preview(Finish.house).lit, {0, 1, 3});
+    expect(preview(Finish.three).lit, {0, 1});
+    expect(preview(Finish.straight).faces, [3, 4, 5, 6]);
+    expect(preview(Finish.straight).lit, {1, 3});
+    expect(preview(Finish.straight).ready, isFalse);
+  });
+
+  for (final size in [
+    const Size(320, 568),
+    const Size(390, 844),
+    const Size(820, 1180),
+  ]) {
+    testWidgets('tune, drag, unload and fire on $size', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      String? saved;
+      final s = Fight(seed: 42);
+      await tester.pumpWidget(
+        GameApp(fight: s, animate: false, save: (data) => saved = data),
+      );
+      Finder die(int v) => find.byWidgetPredicate(
+        (w) => w is Cube && w.size > 30 && w.value == v,
+      );
+      List<Rect> layout() => [
+        tester.getRect(find.byKey(const ValueKey("arena"))),
+        for (int i = 0; i < 3; i++)
+          tester.getRect(find.byType(DragTarget<int>).at(i)),
+        tester.getRect(die(6)),
+      ];
+      final original = layout();
+      for (final name in ['Fist', 'Cannon', 'Shield']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      for (final f in Finish.values) {
+        final tile = find.byKey(ValueKey(f));
+        expect(
+          find.descendant(of: tile, matching: find.text(f.title)),
+          findsOneWidget,
+        );
+        final example = tester.widget<DicePattern>(
+          find.descendant(of: tile, matching: find.byType(DicePattern)),
+        );
+        expect(example.faces, examples[f]);
+        expect(example.ready, isFalse);
+      }
+      expectUniformComboDice(tester);
+      expect(find.byTooltip('Tune up'), findsNothing);
+      expect(find.byKey(const ValueKey('forecast')), findsNothing);
+      final bubble = find.byKey(const ValueKey('anvil-bubble'));
+      final queue = find.byKey(const ValueKey('replacements'));
+      final queueRect = tester.getRect(queue);
+      final closed = tester.getSize(bubble);
+      expect(queueRect.top, greaterThan(tester.getBottomLeft(die(6)).dy));
+      await tester.tap(bubble);
+      await tester.pump();
+      expect(find.textContaining('Next'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Next Cannon 12')), findsOneWidget);
+      expect(tester.getSize(bubble).height, greaterThan(closed.height));
+      expect(
+        find.descendant(
+          of: bubble,
+          matching: find.byKey(const ValueKey('forecast')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: bubble, matching: find.byType(Cube)),
+        findsNothing,
+      );
+      expect(tester.getRect(queue), queueRect);
+      List<int> replacements() => tester
+          .widgetList<Cube>(
+            find.descendant(of: queue, matching: find.byType(Cube)),
+          )
+          .map((c) => c.value)
+          .toList();
+      expect(replacements(), s.queue);
+      expect(layout(), original);
+      await tester.tap(die(3));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Tune up'));
+      await tester.pump();
+      expect(layout(), original);
+      expect(s.tunes, 1);
+      final cannon = find.byKey(const ValueKey(Bay.cannon));
+      await tester.dragFrom(
+        tester.getCenter(die(4)),
+        tester.getCenter(cannon) - tester.getCenter(die(4)),
+      );
+      await tester.pump();
+      expect(s.preview.deal, 4);
+      final empty = find.byKey(const ValueKey('empty-hand-2'));
+      expect(tester.widget<Container>(empty).child, isNull);
+      expect(
+        find.bySemanticsLabel(RegExp('Magpie deals 4 and blocks 0')),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel(RegExp('You take 9')), findsOneWidget);
+      expect(layout(), original);
+      await tester.tap(die(4));
+      await tester.pump();
+      expect(s.preview.deal, 0);
+      expect(
+        find.bySemanticsLabel(RegExp('Magpie deals 4 and blocks 0')),
+        findsNothing,
+      );
+      expect(layout(), original);
+      await tester.tap(cannon);
+      await tester.pump();
+      await tester.tap(find.textContaining('Attack'));
+      await tester.pump();
+      expect(s.hp, 51);
+      expect(find.bySemanticsLabel(RegExp('Next Brace')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('anvil-bubble')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('forecast')), findsNothing);
+      expect(replacements(), s.queue);
+      expect(tester.getSize(bubble), closed);
+      expect(Fight.restore(saved).foe, 96);
+    });
+  }
+  testWidgets('loss and rematch', (tester) async {
+    final s = Fight()..hp = 1;
+    await tester.pumpWidget(GameApp(fight: s, animate: false));
+    await tester.tap(find.textContaining('Wait'));
+    await tester.pump();
+    expect(find.text('SCRAPPED'), findsOneWidget);
+    await tester.tap(find.text('FIGHT AGAIN'));
+    await tester.pump();
+    expect(find.text('60'), findsOneWidget);
+  });
+
+  testWidgets('compact deck keeps three matches clear of the actions', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    final s = Fight(seed: 42)
+      ..dice = [for (int i = 0; i < 5; i++) Die(5, bay: Bay.values[i ~/ 2])];
+    await tester.pumpWidget(GameApp(fight: s, animate: false));
+    final trigger = tester.getRect(find.text('Attack'));
+    final reroll = tester.getRect(find.text('Reroll'));
+    expect(reroll.right, lessThan(trigger.left));
+    expect(s.canReroll, isFalse);
+    for (final f in Finish.values) {
+      final bounds = tester.getRect(find.byKey(ValueKey(f)));
+      expect(bounds.bottom, lessThanOrEqualTo(reroll.top));
+    }
+    await tester.tap(find.byKey(const ValueKey(Finish.four)));
+    await tester.pumpAndSettle();
+    expect(s.active, Finish.four);
+    expect(tester.getRect(find.text('Attack')), trigger);
+  });
+
+  testWidgets('hold and reroll twice without shifting the hand', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    String? save;
+    final s = Fight(seed: 42);
+    await tester.pumpWidget(
+      GameApp(fight: s, animate: false, save: (data) => save = data),
+    );
+    final button = find.text('Reroll');
+    final bounds = tester.getRect(button);
+    await tester.tap(find.bySemanticsLabel('Die 4, 6, in hand'));
+    await tester.pump();
+    await tester.tap(find.text('Hold'));
+    await tester.pump();
+    expect(s.dice[3].held, isTrue);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('×1'), findsOneWidget);
+    expect(Fight.restore(save).dice[3].held, isTrue);
+    expect(tester.getRect(button), bounds);
+    await tester.tap(find.bySemanticsLabel('Die 4, 6, in hand, held'));
+    await tester.pump();
+    await tester.tap(find.text('Release'));
+    await tester.pump();
+    expect(s.dice[3].held, isFalse);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('×0'), findsOneWidget);
+    final before = s.save();
+    await tester.tap(button);
+    await tester.pump();
+    expect(s.save(), before);
+    await tester.tap(find.text('Wait'));
+    await tester.pumpAndSettle();
+    expect(find.text('×2'), findsOneWidget);
+  });
+
+  testWidgets('a spent straight stays collapsed even when loaded', (
+    tester,
+  ) async {
+    final s = Fight(seed: 42)
+      ..dice = [
+        Die(1, bay: Bay.fist),
+        Die(2, bay: Bay.fist),
+        Die(3, bay: Bay.shield),
+        Die(4, bay: Bay.cannon),
+        Die(6),
+      ];
+    await tester.pumpWidget(GameApp(fight: s, animate: false));
+    expect(find.text('Straight (4+)'), findsOneWidget);
+    expect(tester.widget<DicePattern>(readyPatterns).faces, [1, 2, 3, 4]);
+    s.used.add(Finish.straight);
+    await tester.pumpWidget(
+      GameApp(key: UniqueKey(), fight: s, animate: false),
+    );
+    expect(readyPatterns, findsNothing);
+    expect(find.text('Straight (4+)'), findsNothing);
+    expect(find.byKey(const ValueKey('spent-straight')), findsOneWidget);
+  });
+
+  testWidgets('choose and save matching finishers without spending a turn', (
+    tester,
+  ) async {
+    final s = Fight(seed: 42)
+      ..dice = [for (int i = 0; i < 5; i++) Die(5, bay: Bay.values[i ~/ 2])];
+    await tester.pumpWidget(GameApp(fight: s, animate: false));
+    DicePattern pattern(Finish f) => tester.widget<DicePattern>(
+      find.descendant(
+        of: find.byKey(ValueKey(f)),
+        matching: find.byType(DicePattern),
+      ),
+    );
+    for (final key in ['anvil-bubble', 'magpie-bubble']) {
+      final bubble = find.byKey(ValueKey(key));
+      expect(bubble, findsOneWidget);
+      final magpie = key == 'magpie-bubble';
+      for (final value in [
+        magpie ? 'Overdrive' : 'Punch',
+        magpie ? '47' : '0',
+        magpie ? '5' : '3',
+      ]) {
+        expect(
+          find.descendant(of: bubble, matching: find.text(value)),
+          findsOneWidget,
+        );
+      }
+    }
+    expectUniformComboDice(tester);
+    expect(s.active, Finish.five);
+    expect(pattern(Finish.five).faces, [5, 5, 5, 5, 5]);
+    expect(pattern(Finish.five).active, true);
+    expect(pattern(Finish.three).ready, true);
+    expect(readyPatterns, findsNWidgets(3));
+    for (final n in [3, 4, 5]) {
+      expect(find.text('$n of a kind'), findsOneWidget);
+    }
+    expect(find.text('Full house'), findsNothing);
+    expect(find.text('+30'), findsOneWidget);
+    expect(find.byKey(const ValueKey('active-combo')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Stun')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey(Finish.three)));
+    await tester.pumpAndSettle();
+    expect(s.active, Finish.three);
+    expect(pattern(Finish.three).active, true);
+    expect(pattern(Finish.five).active, false);
+    expect(find.bySemanticsLabel(RegExp('Stun')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey(Finish.three)).last);
+    await tester.pumpAndSettle();
+    expect(s.active, isNull);
+    expect(readyPatterns, findsNWidgets(3));
+    expect(find.byKey(const ValueKey('active-combo')), findsNothing);
+    expect(s.used, isEmpty);
+    expect(s.turn, 0);
+    expect(find.text('Saved for later.'), findsOneWidget);
+  });
+  testWidgets('guide opens from turn and cancel preserves the fight', (
+    tester,
+  ) async {
+    final s = Fight(seed: 42)..load(2, Bay.fist);
+    final initial = s.save();
+    await tester.pumpWidget(GameApp(fight: s, animate: false));
+    await tester.tap(find.byTooltip('Guide and restart'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('RESTART DUEL'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('RESTART DUEL'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep playing'));
+    await tester.pumpAndSettle();
+    expect(s.save(), initial);
+    expect(find.text('Attack'), findsOneWidget);
+  });
+
+  testWidgets('combo guide and full block preview on a compact screen', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.reset);
+    final s = Fight(seed: 42)
+      ..dice = [
+        Die(3, bay: Bay.fist),
+        Die(3, bay: Bay.fist),
+        Die(3, bay: Bay.shield),
+        Die(5, bay: Bay.cannon),
+        Die(5, bay: Bay.cannon),
+      ];
+    await tester.pumpWidget(GameApp(fight: s, animate: false));
+    expect(readyPatterns, findsNWidgets(2));
+    expect(find.text('Full house'), findsOneWidget);
+    expect(find.text('3 of a kind'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Full block')), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('Magpie deals 23 and blocks 9')),
+      findsOneWidget,
+    );
+    final rect = tester.getRect(find.byKey(const ValueKey("arena")));
+    await tester.tap(find.byKey(const ValueKey(Finish.straight)));
+    await tester.pumpAndSettle();
+    expect(find.text('Combos'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey(Finish.three)));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp('Full block')), findsNothing);
+    expect(tester.getRect(find.byKey(const ValueKey("arena"))), rect);
+    expect(s.preview.take, 6);
+  });
+  testWidgets('knockout callout prevents counterattack', (tester) async {
+    final s = Fight(seed: 42)
+      ..foe = 2
+      ..load(3, Bay.cannon);
+    await tester.pumpWidget(GameApp(fight: s, animate: false));
+    expect(find.bySemanticsLabel(RegExp('KO')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('You take 0')), findsOneWidget);
+  });
+}
