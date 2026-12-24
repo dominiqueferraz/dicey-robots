@@ -1,10 +1,10 @@
 # Dicey Robots
 
-*Campaign design • Proposed for playtesting*
+*Campaign design — Proposed for playtesting*
 
 Humanity built the mecha to protect it. Centuries after the last human died, the invaders return. Three machines wake to an order they can no longer fulfil.
 
-[Chapter 1 · Awakening](awakening.md) is the first playable design. [The README](../README.md) describes the current single-duel build. All campaign content, equipment beyond the starter kit, chassis traits, cores and balance values below are design targets. The prototype still pits Magpie against Anvil. In the campaign both are allies.
+[Chapter 1 — Awakening](awakening.md) is the first playable design. [The README](../README.md) describes the current build. All campaign content, equipment beyond the starter kit, chassis traits, cores and balance values below are design targets. The playable Awakening chapter implements the starter systems described in its build notes. The classic duel still pits Magpie against Anvil. In the campaign both are allies.
 
 ## What survives
 
@@ -141,14 +141,14 @@ Scouts probe, Harvesters dismantle, Sentinels guard, Swarms coordinate, Parasite
 
 | Chapter | Objective | What joins the existing decisions |
 | --- | --- | --- |
-| 1 · Awakening | Repel the breach and wake the facility | Starter systems, a salvage choice and signature cores |
-| 2 · The Silent City | Follow an unanswered evacuation signal through the canopy | Recover an ally, compare routes and revisit builds |
-| 3 · The Last Factory | Restart automated production | Manufacturing, upgrade branches, Heat and cooling |
-| 4 · The Harvest | Discover what is being taken from flooded fields | Persistent protection and resource denial |
-| 5 · The Graveyard | Read the final battlefield and recover experimental arms | Alternative routines and combined equipment |
-| 6 · Contamination | Enter transformed territory | Infection, status interactions and hybrids |
-| 7 · The Archive | Reconstruct the end of the first war | Counter adaptive enemies with mixed builds |
-| 8 · Ascension | Restore orbital access | Survive linked encounters using earlier systems |
-| 9 · The Return | Board the mothership and learn why it came back | Put build choices and the defence directive to the test |
+| 1 — Awakening | Repel the breach and wake the facility | Starter systems, a salvage choice and signature cores |
+| 2 — The Silent City | Follow an unanswered evacuation signal through the canopy | Recover an ally, compare routes and revisit builds |
+| 3 — The Last Factory | Restart automated production | Manufacturing, upgrade branches, Heat and cooling |
+| 4 — The Harvest | Discover what is being taken from flooded fields | Persistent protection and resource denial |
+| 5 — The Graveyard | Read the final battlefield and recover experimental arms | Alternative routines and combined equipment |
+| 6 — Contamination | Enter transformed territory | Infection, status interactions and hybrids |
+| 7 — The Archive | Reconstruct the end of the first war | Counter adaptive enemies with mixed builds |
+| 8 — Ascension | Restore orbital access | Survive linked encounters using earlier systems |
+| 9 — The Return | Board the mothership and learn why it came back | Put build choices and the defence directive to the test |
 
 Keep the final answer to the invasion mystery open during Chapter 1. First validate the full opening route with all three chassis, then deepen recovery and fabrication. Reserve challenge expeditions, unusual starting conditions and difficulty modifiers for a campaign that already rewards replay.

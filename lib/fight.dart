@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'encounters.dart';
+export 'encounters.dart';
+
 enum Bay { fist, cannon, shield }
 
 enum Finish {
@@ -32,7 +35,6 @@ class Die {
   bool get canRoll => bay == null && !held;
 }
 
-typedef Move = ({String name, int hit, int guard});
 typedef Result = ({
   int deal,
   int take,
@@ -45,13 +47,87 @@ typedef Result = ({
 });
 
 class Fight {
-  Fight({int? seed}) : _rng = (seed ?? Random().nextInt(1 << 31)) & 0xffffffff {
+  Fight({
+    int? seed,
+    this.enemy = Enemy.duel,
+    this.unit = Chassis.magpie,
+    this.kit = Kit.standard,
+  }) : _rng = (seed ?? Random().nextInt(1 << 31)) & 0xffffffff {
+    hp = maxHull;
+    foe = enemy.hull;
     dice = List.generate(5, (_) => _draw());
   }
   static const rollsPerTurn = 2;
   int rerolls = rollsPerTurn;
   int _rng;
-  int hp = 60, foe = 100, turn = 0;
+  late int hp, foe;
+  int turn = 0, carry = 0, lastLoss = 0;
+  final Enemy enemy;
+  final Chassis unit;
+  final Kit kit;
+  bool get campaign => enemy != Enemy.duel;
+  int get maxHull => unit.hull + (kit == Kit.plate ? 8 : 0);
+  bool spent = false;
+  int? source, target;
+  bool get powered => source != null;
+  bool get available => enemy == Enemy.collector && !spent && !over;
+  bool get entrenched => powered && unit == Chassis.anvil;
+  int face(int i) => dice[target == i ? source! : i].value;
+  int? get copy => unit == Chassis.magpie ? source : null;
+  Iterable<int> loaded([Bay? bay]) sync* {
+    for (int i = 0; i < dice.length; i++) {
+      if (dice[i].bay == null || bay != null && dice[i].bay != bay) continue;
+      yield face(i);
+      if (i == copy) yield face(i);
+    }
+  }
+
+  bool get resonance =>
+      campaign &&
+      unit == Chassis.spark &&
+      loaded().toSet().length < loaded().length;
+  bool activate(int from, [int? to]) {
+    if (!available || powered || from < 0 || from >= 5) return false;
+    final bay = dice[from].bay;
+    if (unit == Chassis.magpie && (bay == null || slots(bay).length != 1)) {
+      return false;
+    }
+    if (unit == Chassis.spark) {
+      if (to == null ||
+          to < 0 ||
+          to >= 5 ||
+          dice[to].value == dice[from].value ||
+          !legal(dice[to].bay, dice[from].value)) {
+        return false;
+      }
+      target = to;
+    }
+    source = from;
+    return true;
+  }
+
+  void undo() {
+    source = target = null;
+  }
+
+  int output(Bay bay) {
+    final total = loaded(bay).fold(0, (a, b) => a + b);
+    return switch (bay) {
+      Bay.fist => total * (kit == Kit.drill ? 2 : 1),
+      Bay.shield => total * (kit == Kit.armour ? 2 : 1) * (entrenched ? 2 : 1),
+      Bay.cannon => total + (total > 0 && kit == Kit.light ? 1 : 0),
+    };
+  }
+
+  bool legal(Bay? bay, int v) => switch (bay) {
+    Bay.cannon => v >= (kit == Kit.light ? 3 : 4),
+    Bay.fist when kit == Kit.drill => v <= 3,
+    Bay.shield when kit == Kit.armour => v <= 3,
+    _ => true,
+  };
+  int get reserveUsed => min(carry, move().hit);
+  int get excess => max(0, output(Bay.shield) + reserveUsed - move().hit);
+
   late List<Die> dice;
   final _pool = <int>[];
   final used = <Finish>{};
@@ -84,13 +160,12 @@ class Fight {
 
   Move move([int ahead = 0]) {
     final t = turn + ahead;
-    final (name, hit, guard) = const [
-      ('Punch', 9, 3),
-      ('Cannon', 12, 5),
-      ('Brace', 0, 12),
-      ('Slam', 20, 0),
-    ][t % 4];
-    return (name: name, hit: hit == 0 ? 0 : hit + 3 * (t ~/ 4), guard: guard);
+    final moves = enemy.moves;
+    final m = moves[t % moves.length];
+    final bonus = (enemy == Enemy.duel || enemy == Enemy.collector) && m.hit > 0
+        ? 3 * (t ~/ moves.length)
+        : 0;
+    return (name: m.name, hit: m.hit + bonus, guard: m.guard);
   }
 
   bool get canReroll => !over && rerolls > 0 && dice.any((d) => d.canRoll);
@@ -98,6 +173,7 @@ class Fight {
   bool toggleHeld(int index) {
     final die = dice[index];
     if (over || rerolls == 0 || die.bay != null) return false;
+    undo();
     die.held = !die.held;
     return true;
   }
@@ -105,6 +181,7 @@ class Fight {
   bool reroll() {
     if (!canReroll) return false;
     // The bag is for spent dice only. A reroll starts a fresh tuning baseline.
+    undo();
     for (var i = 0; i < dice.length; i++) {
       if (dice[i].canRoll) dice[i] = Die(1 + _index(6));
     }
@@ -118,17 +195,19 @@ class Fight {
   }
 
   int get tunes =>
-      2 - dice.fold<int>(0, (n, d) => n + (d.value - d.base).abs());
+      (campaign && unit == Chassis.magpie ? 3 : 2) -
+      dice.fold<int>(0, (n, d) => n + (d.value - d.base).abs());
   bool tune(int i, int delta) {
     final d = dice[i], v = d.value + delta;
     if (over ||
         delta.abs() != 1 ||
         v < 1 ||
         v > 6 ||
-        d.bay == Bay.cannon && v < 4 ||
+        !legal(d.bay, v) ||
         (v - d.base).abs() > (d.value - d.base).abs() + tunes) {
       return false;
     }
+    undo();
     d.value = v;
     return true;
   }
@@ -138,7 +217,9 @@ class Fight {
   String? issue(int i, Bay bay) {
     if (dice[i].bay == bay) return 'Already loaded here.';
     if (slots(bay).length == 2) return 'Full. Tap a loaded die to remove it.';
-    if (bay == Bay.cannon && dice[i].value < 4) {
+    if (!legal(bay, dice[i].value)) {
+      if (bay != Bay.cannon) return 'Needs 1–3. Tune down or switch parts.';
+      if (kit == Kit.light) return 'Light cannon needs 3–6.';
       return 'Cannon needs 4–6. Tune up or switch weapons.';
     }
     return null;
@@ -146,6 +227,7 @@ class Fight {
 
   bool load(int i, Bay? bay) {
     if (over || bay != null && issue(i, bay) != null) return false;
+    undo();
     dice[i].held = false;
     dice[i].bay = bay;
     return true;
@@ -153,8 +235,8 @@ class Fight {
 
   Map<Finish, List<int>> get patterns {
     final counts = List.filled(7, 0);
-    for (final d in dice) {
-      if (d.bay != null) counts[d.value]++;
+    for (final value in loaded()) {
+      counts[value]++;
     }
     final out = <Finish, List<int>>{};
     final most = counts.reduce(max);
@@ -169,10 +251,14 @@ class Fight {
       run.add(v);
       if (run.length >= 4) out[Finish.straight] = run;
     }
-    if (most == 3 && counts.contains(2)) {
+    if (most >= 3 &&
+        counts.asMap().entries.any((e) => e.key != face && e.value >= 2)) {
       out[Finish.house] = [
         ...List.filled(3, face),
-        ...List.filled(2, counts.indexOf(2)),
+        ...List.filled(
+          2,
+          counts.asMap().keys.firstWhere((i) => i != face && counts[i] >= 2),
+        ),
       ];
     }
     if (most >= 4) out[Finish.four] = List.filled(4, face);
@@ -190,14 +276,19 @@ class Fight {
   }
 
   Result get preview {
-    int sum(Bay b) => slots(b).fold(0, (n, i) => n + dice[i].value);
-    final m = move(),
-        f = active,
-        punch = sum(Bay.fist),
-        shot = sum(Bay.cannon),
-        shield = sum(Bay.shield);
+    final m = move(), f = active;
+    final punch = output(Bay.fist),
+        shot = output(Bay.cannon),
+        shield = output(Bay.shield) + carry;
     final punchHit = max(0, punch - m.guard);
-    final deal = min(foe, punchHit + shot + (f?.damage ?? 0));
+    final deal = min(
+      foe,
+      punchHit +
+          shot +
+          (f?.damage ?? 0) +
+          (resonance ? 2 : 0) +
+          (entrenched ? excess : 0),
+    );
     final block = f == Finish.house ? m.hit : min(m.hit, shield);
     final take = deal == foe || f?.cancels == true ? 0 : min(hp, m.hit - block);
     return (
@@ -215,6 +306,12 @@ class Fight {
   void commit() {
     if (over) return;
     final r = preview;
+    lastLoss = r.take;
+    carry = campaign && unit == Chassis.anvil && !entrenched
+        ? min(4, excess)
+        : 0;
+    spent = spent || powered;
+    undo();
     hp -= r.take;
     foe -= r.deal;
     if (r.finish case final f?) used.add(f);
@@ -226,6 +323,14 @@ class Fight {
   }
 
   String save() => jsonEncode({
+    'enemy': enemy.name,
+    'unit': unit.name,
+    'kit': kit.name,
+    'carry': carry,
+    'spent': spent,
+    'source': source,
+    'target': target,
+    'lastLoss': lastLoss,
     'rng': _rng,
     'rerolls': rerolls,
     'turn': turn,
@@ -244,13 +349,26 @@ class Fight {
     if (source == null) return Fight();
     try {
       final data = jsonDecode(source);
-      final s = Fight(seed: 0)
-        .._rng = data['rng']
-        ..turn = data['turn']
-        ..rerolls = data['rerolls'] ?? rollsPerTurn
-        ..hp = data['hp']
-        ..foe = data['foe']
-        ..hold = data['hold'];
+      final s =
+          Fight(
+              seed: 0,
+              enemy: Enemy.values.byName(data['enemy'] ?? 'duel'),
+              unit: Chassis.values.byName(data['unit'] ?? 'magpie'),
+              kit: Kit.values.byName(data['kit'] ?? 'standard'),
+            )
+            ..carry = data['carry'] ?? 0
+            ..spent = data['spent'] ?? false
+            ..lastLoss = data['lastLoss'] ?? 0
+            .._rng = data['rng']
+            ..turn = data['turn']
+            ..rerolls = data['rerolls'] ?? rollsPerTurn
+            ..hp = data['hp']
+            ..foe = data['foe']
+            ..hold = data['hold'];
+      // Older Needle saves may still have the Scout's original 38 HP.
+      if (s.enemy == Enemy.needle && s.foe > s.enemy.hull && s.foe <= 38) {
+        s.foe = s.enemy.hull;
+      }
       s._pool
         ..clear()
         ..addAll(List<int>.from(data['pool']));
@@ -269,22 +387,26 @@ class Fight {
       if (data['choice'] != null) {
         s.choice = Finish.values.byName(data['choice']);
       }
+      if (data['source'] != null &&
+          !s.activate(data['source'], data['target'])) {
+        return Fight();
+      }
       if (s.dice.length == 5 &&
           s.rerolls >= 0 &&
           s.rerolls <= rollsPerTurn &&
           s.tunes >= 0 &&
           s._pool.length >= 5 &&
           s.hp >= 0 &&
-          s.hp <= 60 &&
+          s.hp <= s.maxHull &&
           s.foe >= 0 &&
-          s.foe <= 100 &&
+          s.foe <= s.enemy.hull &&
           s.turn >= 0 &&
           [
             ...s._pool,
             for (final d in s.dice) ...[d.value, d.base],
           ].every((v) => v >= 1 && v <= 6) &&
           Bay.values.every((b) => s.slots(b).length <= 2) &&
-          s.slots(Bay.cannon).every((i) => s.dice[i].value >= 4)) {
+          s.dice.every((d) => s.legal(d.bay, d.value))) {
         return s;
       }
     } catch (_) {

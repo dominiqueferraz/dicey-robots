@@ -8,26 +8,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'arena.dart';
 import 'art.dart';
 import 'fight.dart';
+import 'campaign.dart';
+import 'needle_tutorial.dart';
 
-const ink = Color(0xff181925),
-    panel = Color(0xff35384f),
-    cream = Color(0xfffffaea),
-    gold = Color(0xffffcb38),
-    orange = Color(0xffff7138),
-    blue = Color(0xff498ff4),
-    mist = Color(0xffbcd1d0),
-    cyan = Color(0xff83e6d7),
-    sky = Color(0xff34374d);
+part 'chapter_ui.dart';
+part 'home.dart';
+part 'power_ui.dart';
+
+const ink = Color(0xff101e20),
+    panel = Color(0xff30484a),
+    cream = Color(0xfffff0d4),
+    gold = Color(0xffffba57),
+    orange = Color(0xffee8855),
+    blue = Color(0xff589795),
+    mist = Color(0xffc2d1bf),
+    cyan = Color(0xff99dbbe),
+    sky = Color(0xff233e44);
 const saveKey = 'duel.v1';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
-  runApp(
-    GameApp(
-      fight: Fight.restore(prefs.getString(saveKey)),
-      save: (data) => prefs.setString(saveKey, data),
-    ),
-  );
+  runApp(ChapterApp.launch(prefs));
 }
 
 class GameApp extends StatelessWidget {
@@ -74,6 +75,31 @@ Widget label(
     ),
   ),
 );
+// Equal side slots keep the caption centered even when a counter changes
+// or a single arrow occupies one end. The lower bevel is outside the face.
+Widget buttonFace(
+  Widget caption, {
+  Widget? leading,
+  Widget? trailing,
+  double side = 40,
+  double depth = 2,
+}) => Padding(
+  padding: EdgeInsets.only(bottom: depth),
+  child: Row(
+    children: [
+      SizedBox(
+        width: side,
+        child: Center(child: leading),
+      ),
+      Expanded(child: Center(child: caption)),
+      SizedBox(
+        width: side,
+        child: Center(child: trailing),
+      ),
+    ],
+  ),
+);
+
 Widget tap(String name, VoidCallback action, Widget child) => Semantics(
   button: true,
   label: name,
@@ -95,13 +121,26 @@ BoxDecoration box(
 );
 
 class Board extends StatefulWidget {
-  const Board({super.key, required this.config});
+  const Board({
+    super.key,
+    required this.config,
+    this.advance,
+    this.retry,
+    this.refit,
+    this.abandon,
+    this.prefs,
+    this.home,
+  });
+  final VoidCallback? advance, retry, refit, abandon;
   final GameApp config;
+  final SharedPreferences? prefs;
+  final VoidCallback? home;
   @override
   State<Board> createState() => _BoardState();
 }
 
 class _BoardState extends State<Board> {
+  void speedUp() => arena.currentState?.speedUp();
   late Fight s = widget.config.fight;
   var arena = GlobalKey<ArenaState>();
   int? selected;
@@ -111,12 +150,18 @@ class _BoardState extends State<Board> {
   };
   String note = '';
   bool busy = false;
+  Lesson? lesson;
+  late bool tips = widget.prefs?.getBool(_tipsKey) ?? true;
   int? hp, foe;
 
   void change(VoidCallback edit) {
     setState(() {
+      final preview = s.powered;
       note = '';
       edit();
+      if (preview && !s.powered && note.isEmpty) {
+        note = 'Power preview cancelled';
+      }
     });
     widget.config.save?.call(s.save());
   }
@@ -168,7 +213,7 @@ class _BoardState extends State<Board> {
       return;
     }
     if (!s.patterns.containsKey(f)) {
-      say('${f.need} • ${f.effect}');
+      say('${f.need} — ${f.effect}');
       return;
     }
     change(() {
@@ -235,6 +280,10 @@ class _BoardState extends State<Board> {
       return;
     }
     if (mounted) {
+      if (s.campaign) {
+        widget.retry!();
+        return;
+      }
       change(() {
         rightSlot.clear();
         s = Fight();
@@ -246,7 +295,7 @@ class _BoardState extends State<Board> {
 
   int? dragging;
 
-  bool showPlan = false;
+  late bool showPlan = widget.prefs?.getBool(_forecastKey) ?? false;
   List<Offset> anchors = const [Offset(.22, .38), Offset(.78, .39)];
   Widget health(
     String name,
@@ -352,6 +401,18 @@ class _BoardState extends State<Board> {
                   ),
                 ],
               ),
+              if (s.enemy == Enemy.needle)
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheet);
+                    setState(() => tips = !tips);
+                    widget.prefs?.setBool(_tipsKey, tips);
+                  },
+                  icon: const MechIcon(Part.die),
+                  label: Text(
+                    tips ? 'Hide tutorial tips' : 'Show tutorial tips',
+                  ),
+                ),
               TextButton.icon(
                 onPressed: () {
                   Navigator.pop(sheet);
@@ -361,13 +422,25 @@ class _BoardState extends State<Board> {
                 label: label('Combo guide', size: 16),
               ),
               for (final (icon, tip) in [
+                if (s.enemy == Enemy.needle)
+                  (
+                    Part.shield,
+                    'Probe hits for 6. Shield with a 6 to block it all. Scan has no hit or guard. Load four consecutive faces across any parts for Rail shot.',
+                  ),
+                if (s.campaign)
+                  (Part.gear, '${s.unit.title} — ${s.unit.trait} ${s.kit.tip}'),
+                if (s.enemy == Enemy.collector)
+                  (
+                    Part.drive,
+                    '${s.unit.core} — ${s.unit.effect} Once per duel. Attack spends the charge. Editing dice cancels the preview. After Drop, attacks gain 3.',
+                  ),
                 (
                   Part.strike,
-                  'The orange burst shows damage after defenses. Tap Anvil’s bubble to see its original attack and next move.',
+                  'The orange burst shows damage after defenses. Tap ${s.enemy.title}’s bubble to see its original attack and next move.',
                 ),
                 (
                   Part.guard,
-                  'Teal shields show your block and Anvil’s guard. Guard reduces fist damage. You strike first.',
+                  'Teal shields show your block and ${s.enemy.title}’s guard. Guard reduces fist damage. You strike first.',
                 ),
                 (
                   Part.die,
@@ -379,11 +452,11 @@ class _BoardState extends State<Board> {
                 ),
                 (
                   Part.gear,
-                  'Adjust a selected die with − or +. You get two steps per turn. Undo a step to get it back.',
+                  'Adjust a selected die with − or +. You get ${s.campaign && s.unit == Chassis.magpie ? 'three' : 'two'} steps per turn. Undo a step to get it back.',
                 ),
                 (
                   Part.rail,
-                  'Cannon needs 4 or higher and ignores guard. Shield blocks incoming damage.',
+                  'Cannon needs ${s.kit == Kit.light ? 3 : 4} or higher and ignores guard. Shield blocks incoming damage.',
                 ),
                 (
                   Part.hammer,
@@ -411,6 +484,22 @@ class _BoardState extends State<Board> {
                   ),
                 ),
               const SizedBox(height: 14),
+              if (widget.home != null)
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(sheet);
+                    widget.home!();
+                  },
+                  child: const Text('Home'),
+                ),
+              if (widget.abandon != null)
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(sheet);
+                    widget.abandon!();
+                  },
+                  child: const Text('Return to hangar'),
+                ),
               action('RESTART DUEL', () {
                 Navigator.pop(sheet);
                 restart();
@@ -444,7 +533,7 @@ class _BoardState extends State<Board> {
     final weapons = Bay.values.where((bay) => s.slots(bay).isNotEmpty);
     final title = left
         ? (f?.title ??
-              (weapons.length == 1 ? weaponName(weapons.first) : 'Magpie'))
+              (weapons.length == 1 ? weaponName(weapons.first) : s.unit.title))
         : m.name;
     final hit = left ? r.deal : r.take, guard = left ? r.block : m.guard;
     final actionIcon = left
@@ -479,7 +568,10 @@ class _BoardState extends State<Board> {
     final height = expanded ? 89.0 : 62.0;
     final contents = CustomPaint(
       key: ValueKey(left ? 'magpie-bubble' : 'anvil-bubble'),
-      painter: Speech(tail, left ? gold : const Color(0xffe6f4f4)),
+      painter: Speech(
+        tail,
+        left || lesson?.forecast == true ? gold : const Color(0xfff3e6c9),
+      ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 3, 8, 13),
         child: Column(
@@ -549,8 +641,8 @@ class _BoardState extends State<Board> {
       ),
     );
     final summary = left
-        ? 'Magpie deals $hit and blocks $guard. ${effect ?? ""}'
-        : 'Anvil ${m.name} ${m.hit}, guard $guard. You take $hit. '
+        ? '${s.unit.title} deals $hit and blocks $guard. ${effect ?? ""}'
+        : '${s.enemy.title} ${m.name} ${m.hit}, guard $guard. You take $hit. '
               '${expanded ? "Next ${next.name} ${next.hit}, guard ${next.guard}. " : ""}Toggle forecast';
     return Positioned(
       left: x,
@@ -597,7 +689,7 @@ class _BoardState extends State<Board> {
           for (final v in queue)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Cube(v, compact ? 17 : 21, const Color(0xffc1d4e5)),
+              child: Cube(v, compact ? 17 : 21, const Color(0xffcec8af)),
             ),
         ],
       ),
@@ -607,17 +699,37 @@ class _BoardState extends State<Board> {
   Widget die(int i, double size) {
     final d = s.dice[i];
     final chosen = selected == i;
-    Widget face() => Cube(
-      d.value,
-      size,
-      chosen
-          ? gold
-          : d.held
-          ? phosphor
-          : d.value != d.base
-          ? cyan
-          : const Color(0xfffff4df),
-    );
+    Widget face() {
+      final cube = Cube(
+        s.face(i),
+        size,
+        s.target == i
+            ? cyan
+            : chosen || lesson?.die == i
+            ? gold
+            : d.held
+            ? phosphor
+            : d.value != d.base
+            ? cyan
+            : const Color(0xfffff4df),
+      );
+      if (lesson?.die != i ||
+          chosen ||
+          MediaQuery.disableAnimationsOf(context)) {
+        return cube;
+      }
+      return TweenAnimationBuilder<double>(
+        key: ValueKey((i, lesson?.tip)),
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 950),
+        builder: (_, t, child) => Transform.translate(
+          offset: Offset(0, -5 * sin(t * pi * 2).abs()),
+          child: child,
+        ),
+        child: cube,
+      );
+    }
+
     return Draggable<int>(
       data: i,
       maxSimultaneousDrags: dragging == null ? 1 : 0,
@@ -631,7 +743,7 @@ class _BoardState extends State<Board> {
       feedback: Transform.scale(scale: 1.14, child: Cube(d.value, size, gold)),
       childWhenDragging: socket(size),
       child: tap(
-        'Die ${i + 1}, ${d.value}, ${d.bay?.name ?? 'in hand'}${d.held ? ", held" : ""}${chosen ? ", selected" : ""}',
+        'Die ${i + 1}, ${s.face(i)}, ${d.bay?.name ?? 'in hand'}${d.held ? ", held" : ""}${chosen ? ", selected" : ""}',
         () {
           if (d.bay != null) {
             put(i, null);
@@ -672,17 +784,22 @@ class _BoardState extends State<Board> {
   );
 
   String weaponName(Bay b) => switch (b) {
-    Bay.fist => 'Fist',
-    Bay.cannon => 'Cannon',
-    Bay.shield => 'Shield',
+    Bay.fist => s.kit == Kit.drill ? 'Drill' : 'Fist',
+    Bay.cannon => s.kit == Kit.light ? 'Light' : 'Cannon',
+    Bay.shield => s.kit == Kit.armour ? 'Armour' : 'Shield',
   };
   Widget bay(Bay b, double size) {
     final slots = s.slots(b).toList();
     final title = weaponName(b);
     final i = dragging ?? selected;
     final can = i != null && s.issue(i, b) == null;
-    final detail = b == Bay.cannon ? 'Cannon 4+' : title;
-    final total = slots.fold<int>(0, (n, k) => n + s.dice[k].value);
+    final requirement = b == Bay.cannon
+        ? (s.kit == Kit.light ? '3+' : '4+')
+        : !s.legal(b, 6)
+        ? '1–3'
+        : '';
+    final detail = '$title $requirement'.trim();
+    final total = s.output(b);
     final accent = switch (b) {
       Bay.fist => signal,
       Bay.cannon => gold,
@@ -699,7 +816,20 @@ class _BoardState extends State<Board> {
             onTap: () =>
                 selected == null ? say('Pick a die first') : put(selected!, b),
             child: Container(
-              color: hot ? const Color(0x3346d4fa) : Colors.transparent,
+              decoration: BoxDecoration(
+                color: hot
+                    ? const Color(0x3346d4fa)
+                    : lesson?.bay == b
+                    ? const Color(0x28ffba57)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              foregroundDecoration: lesson?.bay == b
+                  ? BoxDecoration(
+                      border: Border.all(color: gold, width: 2),
+                      borderRadius: BorderRadius.circular(8),
+                    )
+                  : null,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -723,9 +853,9 @@ class _BoardState extends State<Board> {
                           ),
                           const SizedBox(width: 3),
                           Flexible(child: label(title, size: 17)),
-                          if (total > 0 || b == Bay.cannon)
+                          if (total > 0 || requirement.isNotEmpty)
                             label(
-                              total > 0 ? '  $total' : ' 4+',
+                              total > 0 ? '  $total' : ' $requirement',
                               size: 16,
                               color: accent,
                             ),
@@ -738,13 +868,19 @@ class _BoardState extends State<Board> {
                     children: [
                       for (final right in [false, true])
                         Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: Builder(
                             builder: (_) {
                               final index = slots
                                   .where((k) => rightSlot.contains(k) == right)
                                   .firstOrNull;
                               if (index != null) return die(index, size);
+                              if (s.copy != null && slots.contains(s.copy)) {
+                                return Opacity(
+                                  opacity: .65,
+                                  child: Cube(s.face(s.copy!), size, cyan),
+                                );
+                              }
                               return CustomPaint(
                                 size: Size.square(size),
                                 painter: Receptacle(can ? gold : bezel),
@@ -813,12 +949,7 @@ class _BoardState extends State<Board> {
                             DicePattern.preview(
                               f,
                               spent ? null : patterns[f],
-                              spent
-                                  ? const []
-                                  : [
-                                      for (final d in s.dice)
-                                        if (d.bay != null) d.value,
-                                    ],
+                              spent ? const [] : s.loaded().toList(),
                               active: active,
                               ready: ready,
                             ),
@@ -834,7 +965,7 @@ class _BoardState extends State<Board> {
                         ),
                       ),
                       subtitle: Text(
-                        '${f.need} · ${f.effect}',
+                        '${f.need} — ${f.effect}',
                         style: const TextStyle(color: mist),
                       ),
                       trailing: spent
@@ -865,12 +996,19 @@ class _BoardState extends State<Board> {
       height: 54,
       alignment: Alignment.center,
       decoration: armor(orange, radius: 14),
-      child: label(title, size: 19, color: ink),
+      child: buttonFace(label(title, size: 19, color: ink), side: 8),
     ),
   );
 
   Widget handTools(bool compact) {
     final index = selected;
+    if (lesson != null && index == null && dragging == null && note.isEmpty) {
+      return label(
+        'Tap or drag. Tap loaded dice to undo.',
+        size: compact ? 13 : 15,
+        color: ink,
+      );
+    }
     if (busy) return label('Tap to speed up', color: ink);
     if (index == null || dragging != null) {
       final hint = note.isNotEmpty
@@ -887,70 +1025,114 @@ class _BoardState extends State<Board> {
       return label(hint, size: compact ? 14 : 16, color: ink);
     }
     final held = s.dice[index].held;
-    Widget adjust(int step) => IconButton(
-      tooltip: step < 0 ? 'Tune down' : 'Tune up',
-      onPressed: () => tune(step),
-      padding: EdgeInsets.zero,
-      icon: Container(
-        width: 32,
-        height: 32,
-        alignment: Alignment.center,
-        decoration: box(ink, radius: 16),
-        child: MechIcon(step < 0 ? Part.minus : Part.plus, size: 20),
+    // Give all three actions the same hit height and visual baseline.
+    // The tune counter stays put when Hold changes to Release.
+    Widget adjust(int step) => SizedBox.square(
+      dimension: 48,
+      child: IconButton(
+        tooltip: step < 0 ? 'Tune down' : 'Tune up',
+        onPressed: () => tune(step),
+        padding: EdgeInsets.zero,
+        icon: Container(
+          width: 40,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: box(displayGlass, radius: 10),
+          child: MechIcon(
+            step < 0 ? Part.minus : Part.plus,
+            size: 22,
+            tint: cream,
+          ),
+        ),
       ),
     );
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        if (s.rerolls > 0) ...[
-          tap(
-            held ? 'Release die' : 'Hold die',
-            () {
-              change(() {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 314),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (s.rerolls > 0) ...[
+            tap(
+              held ? 'Release die' : 'Hold die',
+              () => change(() {
                 s.toggleHeld(index);
                 selected = null;
-              });
-            },
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-              decoration: box(held ? ink : displayGlass, radius: 18),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const MechIcon(Part.lock, size: 16, tint: phosphor),
-                  const SizedBox(width: 5),
-                  label(held ? 'Release' : 'Hold', size: 15),
-                ],
+              }),
+              SizedBox(
+                width: 96,
+                height: 48,
+                child: Center(
+                  child: Container(
+                    width: 96,
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    alignment: Alignment.center,
+                    decoration: box(displayGlass, radius: 10),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          MechIcon(
+                            Part.lock,
+                            size: 18,
+                            tint: held ? gold : phosphor,
+                          ),
+                          const SizedBox(width: 6),
+                          Transform.translate(
+                            offset: const Offset(0, -1),
+                            child: label(held ? 'Release' : 'Hold', size: 16),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          adjust(-1),
+          Flexible(
+            child: SizedBox(
+              width: 92,
+              child: Center(
+                child: label(
+                  note.isNotEmpty ? note : 'Tune  ${s.tunes}',
+                  size: 16,
+                  color: ink,
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          adjust(1),
         ],
-        adjust(-1),
-        Flexible(
-          child: label(
-            note.isNotEmpty ? note : 'Tune · ${s.tunes}',
-            size: 16,
-            color: ink,
-          ),
-        ),
-        adjust(1),
-      ],
+      ),
     );
   }
 
   Widget actions(bool loaded, bool compact) {
     final preview = s.preview;
     final enabled = s.canReroll && !busy && dragging == null;
-    Widget button(Color color, List<Widget> children) => CustomPaint(
-      painter: Trigger(color),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: children,
-      ),
-    );
+    Widget button(Color color, String title, {bool reroll = false}) =>
+        CustomPaint(
+          painter: Trigger(color, mirrored: !reroll),
+          child: buttonFace(
+            label(title, size: 23, big: true, color: reroll ? cream : ink),
+            depth: Trigger.depth,
+            side: compact ? 40 : 48,
+            leading: reroll
+                ? const Icon(Icons.refresh_rounded, size: 22, color: phosphor)
+                : null,
+            trailing: reroll
+                ? label('×${s.rerolls}', size: 17, color: phosphor)
+                : busy
+                ? null
+                : const MechIcon(Part.advance, size: 21, tint: ink),
+          ),
+        );
     return SizedBox(
-      height: compact ? 44 : 51,
+      height: compact ? 48 : 52,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -964,17 +1146,11 @@ class _BoardState extends State<Board> {
                 onTap: enabled ? reroll : null,
                 child: Opacity(
                   opacity: enabled ? 1 : .54,
-                  child: button(const Color(0xff304861), [
-                    const Icon(
-                      Icons.refresh_rounded,
-                      size: 22,
-                      color: phosphor,
-                    ),
-                    const SizedBox(width: 5),
-                    Flexible(child: label('Reroll', size: 22, big: true)),
-                    const SizedBox(width: 8),
-                    label('×${s.rerolls}', size: 17, color: phosphor),
-                  ]),
+                  child: button(
+                    const Color(0xff364f51),
+                    'Reroll',
+                    reroll: true,
+                  ),
                 ),
               ),
             ),
@@ -987,25 +1163,19 @@ class _BoardState extends State<Board> {
                   : loaded
                   ? 'Attack, deal ${preview.deal}, take ${preview.take}'
                   : 'Wait, take ${preview.take}',
-              busy ? () => arena.currentState?.speedUp() : attack,
-              button(loaded ? orange : const Color(0xfffcf7e9), [
-                Flexible(
-                  child: label(
-                    busy
-                        ? '≫'
-                        : loaded
-                        ? 'Attack'
-                        : 'Wait',
-                    size: 24,
-                    big: true,
-                    color: ink,
-                  ),
-                ),
-                if (!busy) ...[
-                  const SizedBox(width: 8),
-                  const MechIcon(Part.advance, size: 20, tint: ink),
-                ],
-              ]),
+              busy ? speedUp : attack,
+              button(
+                lesson?.attack == true
+                    ? gold
+                    : loaded
+                    ? orange
+                    : const Color(0xfffcf7e9),
+                busy
+                    ? '≫'
+                    : loaded
+                    ? 'Attack'
+                    : 'Wait',
+              ),
             ),
           ),
         ],
@@ -1027,10 +1197,7 @@ class _BoardState extends State<Board> {
 
     final patterns = s.patterns..removeWhere((f, _) => s.used.contains(f));
     final chosen = s.active;
-    final loaded = [
-      for (final d in s.dice)
-        if (d.bay != null) d.value,
-    ];
+    final loaded = s.loaded().toList();
     Widget module(Finish f, double dieSize) {
       final match = patterns[f],
           active = chosen == f,
@@ -1047,7 +1214,7 @@ class _BoardState extends State<Board> {
           ? gold
           : ready
           ? phosphor
-          : const Color(0xffb3c7dc);
+          : const Color(0xffbfccbb);
       return Expanded(
         flex: weights[f]!,
         child: KeyedSubtree(
@@ -1151,9 +1318,9 @@ class _BoardState extends State<Board> {
     return IgnorePointer(
       ignoring: busy,
       child: SizedBox(
-        height: compact ? 98 : 130,
+        height: compact ? 92 : 114,
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: compact ? 6 : 10),
+          padding: EdgeInsets.symmetric(vertical: compact ? 5 : 8),
           child: LayoutBuilder(
             builder: (_, constraints) {
               // Ten weight units per die, with room for gutters and pip spacing.
@@ -1174,7 +1341,7 @@ class _BoardState extends State<Board> {
 
   Widget controls(double width, bool compact) {
     final size = min(compact ? 44.0 : 51.0, (width - 68) / 5);
-    final slot = min(compact ? 34.0 : 45.0, (width - 84) / 6);
+    final slot = min(compact ? 34.0 : 45.0, (width - 96) / 6);
     final loaded = s.dice.any((d) => d.bay != null);
     return CustomPaint(
       painter: WeaponRail(slot + (slot < 38 ? 29 : 34) + (compact ? 8 : 16)),
@@ -1198,19 +1365,19 @@ class _BoardState extends State<Board> {
           CustomPaint(
             painter: const Wing(),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(14, 4, 14, 7),
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    height: compact ? 37 : 41,
+                    height: 48,
                     child: Center(child: handTools(compact)),
                   ),
-                  const SizedBox(height: 3),
+                  SizedBox(height: compact ? 8 : 10),
                   IgnorePointer(
                     ignoring: busy,
                     child: SizedBox(
-                      width: size * 5 + 60,
+                      width: size * 5 + 70,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
@@ -1223,7 +1390,7 @@ class _BoardState extends State<Board> {
                                   borderRadius: BorderRadius.circular(10),
                                   color: displayGlass,
                                   border: Border.all(
-                                    color: const Color(0xff435164),
+                                    color: const Color(0xff455f60),
                                     width: 2,
                                   ),
                                 ),
@@ -1248,9 +1415,9 @@ class _BoardState extends State<Board> {
                       ),
                     ),
                   ),
-                  SizedBox(height: compact ? 8 : 11),
+                  SizedBox(height: compact ? 11 : 13),
                   replacements(compact),
-                  SizedBox(height: compact ? 6 : 10),
+                  SizedBox(height: compact ? 8 : 10),
                   actions(loaded, compact),
                 ],
               ),
@@ -1263,6 +1430,13 @@ class _BoardState extends State<Board> {
 
   @override
   Widget build(BuildContext context) {
+    lesson = busy || !tips
+        ? null
+        : Lesson.forBoard(
+            s,
+            selected: dragging ?? selected,
+            expanded: showPlan,
+          );
     final r = s.preview;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -1279,7 +1453,8 @@ class _BoardState extends State<Board> {
                   constraints: const BoxConstraints(maxWidth: 660),
                   child: LayoutBuilder(
                     builder: (context, limits) {
-                      final compact = limits.maxHeight < 710;
+                      final compact =
+                          limits.maxHeight < (s.campaign ? 770 : 710);
                       return Column(
                         children: [
                           Container(
@@ -1288,9 +1463,9 @@ class _BoardState extends State<Board> {
                             child: Row(
                               children: [
                                 health(
-                                  'Magpie',
+                                  s.unit.title,
                                   hp ?? s.hp,
-                                  60,
+                                  s.maxHull,
                                   busy || s.over ? 0 : r.take,
                                   orange,
                                   false,
@@ -1306,9 +1481,9 @@ class _BoardState extends State<Board> {
                                   ),
                                 ),
                                 health(
-                                  'Anvil',
+                                  s.enemy.title,
                                   foe ?? s.foe,
-                                  100,
+                                  s.enemy.hull,
                                   busy || s.over ? 0 : r.deal,
                                   blue,
                                   true,
@@ -1325,9 +1500,7 @@ class _BoardState extends State<Board> {
                                 children: [
                                   GestureDetector(
                                     behavior: HitTestBehavior.opaque,
-                                    onTap: busy
-                                        ? () => arena.currentState?.speedUp()
-                                        : null,
+                                    onTap: busy ? speedUp : null,
                                     child: ColoredBox(
                                       color: sky,
                                       child: SizedBox.expand(
@@ -1360,6 +1533,10 @@ class _BoardState extends State<Board> {
                               ),
                             ),
                           ),
+                          if (s.campaign &&
+                              !s.over &&
+                              (s.enemy != Enemy.needle || tips))
+                            chapterStrip(),
                           ColoredBox(
                             color: field,
                             child: Stack(
@@ -1391,7 +1568,34 @@ class _BoardState extends State<Board> {
                                               'Duel ended in ${s.turn} turns',
                                             ),
                                             const SizedBox(height: 12),
-                                            action('FIGHT AGAIN', restart),
+                                            if (!s.campaign)
+                                              action('FIGHT AGAIN', restart)
+                                            else ...[
+                                              if (s.hp == 0)
+                                                label(
+                                                  '${s.enemy.moves[(s.turn - 1) % s.enemy.moves.length].name}, lost ${s.lastLoss} hull',
+                                                ),
+                                              action(
+                                                s.hp == 0
+                                                    ? 'RETRY ${s.enemy.title.toUpperCase()}'
+                                                    : 'CONTINUE',
+                                                s.hp == 0
+                                                    ? widget.retry!
+                                                    : widget.advance!,
+                                              ),
+                                              if (s.hp == 0 &&
+                                                  widget.refit != null)
+                                                TextButton(
+                                                  onPressed: widget.refit,
+                                                  child: const Text('Refit'),
+                                                ),
+                                              TextButton(
+                                                onPressed: widget.abandon,
+                                                child: const Text(
+                                                  'Return to hangar',
+                                                ),
+                                              ),
+                                            ],
                                           ],
                                         ),
                                       ),
@@ -1512,7 +1716,7 @@ class DicePattern extends StatelessWidget {
                 ? cyan
                 : lit.contains(i)
                 ? cream
-                : const Color(0xff8999b0),
+                : const Color(0xff91a39b),
           ),
         ),
     ],

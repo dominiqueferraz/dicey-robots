@@ -10,17 +10,32 @@ import 'fight.dart';
 Map<String, dynamic> scene(Fight s) {
   final m = s.move();
   return {
+    'unit': s.unit.name,
+    'enemy': s.enemy.name,
+    'kit': s.kit.name,
+    'maxHull': s.maxHull,
+    'maxFoe': s.enemy.hull,
     'hp': s.hp,
     'foe': s.foe,
     'loads': {
       for (final b in Bay.values)
         b.name: [
-          for (final i in s.slots(b)) {'i': i, 'v': s.dice[i].value},
+          for (final i in s.slots(b)) {'i': i, 'v': s.face(i)},
+          if (s.copy != null && s.dice[s.copy!].bay == b)
+            {'i': 5, 'v': s.face(s.copy!)},
         ],
     },
     'move': s.over
         ? null
-        : {'id': m.name.toLowerCase(), 'hit': m.hit, 'guard': m.guard},
+        : {
+            'id': switch (m.name) {
+              'Lance' || 'Pierce' || 'Discharge' || 'Cannon' => 'cannon',
+              'Drop' || 'Shear' || 'Slam' => 'slam',
+              _ => m.hit == 0 ? 'brace' : 'punch',
+            },
+            'hit': m.hit,
+            'guard': m.guard,
+          },
   };
 }
 
@@ -53,12 +68,23 @@ class ArenaState extends State<Arena> {
       [
         'arena.html',
         'robots.js',
+        'locations.js',
         'yard.js',
         'battle.js',
       ].map((file) => rootBundle.loadString('assets/$file')),
     );
+    final panels = await Future.wait(
+      ['interiors', 'exteriors'].map((name) async {
+        final data = await rootBundle.load('assets/$name.jpg');
+        final bytes = data.buffer.asUint8List(
+          data.offsetInBytes,
+          data.lengthInBytes,
+        );
+        return '<img hidden id="$name" src="data:image/jpeg;base64,${base64Encode(bytes)}">';
+      }),
+    );
     if (!mounted) return;
-    await controller.setBackgroundColor(const Color(0xff34374d));
+    await controller.setBackgroundColor(const Color(0xff233e44));
     await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
     await controller.addJavaScriptChannel(
       'Duel',
@@ -85,7 +111,9 @@ class ArenaState extends State<Arena> {
       },
     );
     await controller.loadHtmlString(
-      files.first.replaceFirst('/*renderer*/', files.skip(1).join('\n')),
+      files.first
+          .replaceFirst('<!--panels-->', panels.join())
+          .replaceFirst('/*renderer*/', files.skip(1).join('\n')),
     );
   }
 
@@ -100,7 +128,8 @@ class ArenaState extends State<Arena> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.state != widget.state) {
       sync(
-        widget.state['hp'] > oldWidget.state['hp'] ||
+        widget.state.containsKey('stage') ||
+            widget.state['hp'] > oldWidget.state['hp'] ||
             widget.state['foe'] > oldWidget.state['foe'],
       );
     }
@@ -113,6 +142,10 @@ class ArenaState extends State<Arena> {
       'punch': r.punch,
       'punchHit': r.punchHit,
       'shot': r.shot,
+      'bonus':
+          (fight.resonance ? 2 : 0) +
+          (fight.entrenched ? fight.excess : 0) +
+          (fight.kit == Kit.light && r.shot > 0 ? 1 : 0),
       'shield': r.shield,
       'take': r.take,
       'block': r.block,

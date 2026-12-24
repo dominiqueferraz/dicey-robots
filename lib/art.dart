@@ -4,9 +4,9 @@ import 'package:flutter/widgets.dart';
 
 import 'fight.dart';
 
-const line = Color(0xff181925);
+const line = Color(0xff101e20);
 const sand = Color(0xffe6ddcd);
-const field = Color(0xff211f30);
+const field = Color(0xff192e31);
 
 /// The bubble's tail points at its speaker, outside the text bounds.
 class Speech extends CustomPainter {
@@ -115,9 +115,9 @@ Part comboPart(Finish f) => switch (f) {
   Finish.five => Part.drive,
 };
 
-const displayGlass = Color(0xff101927);
-const phosphor = Color(0xff91f4fa);
-const bezel = Color(0xff47596e);
+const displayGlass = Color(0xff102428);
+const phosphor = Color(0xffa8e0ce);
+const bezel = Color(0xff516b68);
 const signal = Color(0xffff9958);
 
 /// Drawn as instrument stencils on a 32-unit square grid. A dark keyline
@@ -378,18 +378,18 @@ class WeaponRail extends CustomPainter {
     c.drawPath(
       rim,
       _metal(rim.getBounds(), const [
-        Color(0xff354055),
-        Color(0xff243044),
-        Color(0xff162031),
+        Color(0xff3c514e),
+        Color(0xff2b403e),
+        Color(0xff182c30),
       ]),
     );
-    c.drawPath(rim, _stroke(const Color(0xff627389), 1.4));
+    c.drawPath(rim, _stroke(const Color(0xff768880), 1.4));
     for (final x in [12 + (w - 24) / 3, w - 12 - (w - 24) / 3]) {
       c.drawLine(Offset(x, 9), Offset(x, h - 8), _stroke(_void, 2));
       c.drawLine(
         Offset(x + 2, 9),
         Offset(x + 2, h - 8),
-        _stroke(const Color(0xff43516a), 1),
+        _stroke(const Color(0xff485f5c), 1),
       );
     }
     for (int i = 0; i < 3; i++) {
@@ -397,7 +397,7 @@ class WeaponRail extends CustomPainter {
       c.drawLine(
         Offset(x - 18, 1),
         Offset(x + 18, 1),
-        _stroke(const [signal, Color(0xffffcb38), phosphor][i], 3),
+        _stroke(const [signal, Color(0xffffba57), phosphor][i], 3),
       );
     }
     for (final x in [4.0, w - 4]) {
@@ -450,12 +450,14 @@ class Crest extends CustomPainter {
 }
 
 class Trigger extends CustomPainter {
-  const Trigger(this.color);
+  const Trigger(this.color, {required this.mirrored});
+  static const depth = 4.0;
+  final bool mirrored;
   final Color color;
   @override
   void paint(Canvas c, Size size) {
-    final w = size.width, h = size.height - 4;
-    if (color != const Color(0xff304861)) {
+    final w = size.width, h = size.height - depth;
+    if (mirrored) {
       c.translate(w, 0);
       c.scale(-1, 1);
     }
@@ -469,7 +471,7 @@ class Trigger extends CustomPainter {
       ..lineTo(0, h - 8)
       ..close();
     c.drawPath(
-      shape.shift(const Offset(0, 4)),
+      shape.shift(const Offset(0, depth)),
       Paint()..color = Color.alphaBlend(const Color(0x73000000), color),
     );
     c.drawPath(
@@ -486,18 +488,11 @@ class Trigger extends CustomPainter {
       Offset(w - 15, 2),
       _stroke(const Color(0x62ffffff), 2),
     );
-    for (int i = 0; i < 3; i++) {
-      final y = h / 2 + i * 6 - 5;
-      c.drawLine(
-        Offset(9, y),
-        Offset(20, y),
-        _stroke(const Color(0x62000000), 3),
-      );
-    }
   }
 
   @override
-  bool shouldRepaint(Trigger old) => old.color != color;
+  bool shouldRepaint(Trigger old) =>
+      old.color != color || old.mirrored != mirrored;
 }
 
 class Wing extends CustomPainter {
@@ -512,16 +507,16 @@ class Wing extends CustomPainter {
       ..lineTo(w * .82, 4)
       ..lineTo(w * .85, 0)
       ..lineTo(w, 0)
-      ..lineTo(w, 32)
-      ..lineTo(w - 21, 32)
-      ..lineTo(w - 34, 43)
-      ..lineTo(34, 43)
-      ..lineTo(21, 32)
-      ..lineTo(0, 32)
+      ..lineTo(w, 41)
+      ..lineTo(w - 21, 41)
+      ..lineTo(w - 34, 52)
+      ..lineTo(34, 52)
+      ..lineTo(21, 41)
+      ..lineTo(0, 41)
       ..close();
     c.drawRect(
       Offset.zero & size,
-      _metal(Offset.zero & size, const [_void, Color(0xff2a374a), field]),
+      _metal(Offset.zero & size, const [_void, Color(0xff2c4342), field]),
     );
     c.drawPath(plate.shift(const Offset(0, 3)), Paint()..color = _void);
     c.drawPath(
@@ -547,9 +542,9 @@ class Wing extends CustomPainter {
       }
       c.drawPath(
         Path()
-          ..moveTo(0, 36)
-          ..lineTo(14, 36)
-          ..lineTo(8, h - 70)
+          ..moveTo(0, 45)
+          ..lineTo(14, 45)
+          ..lineTo(8, h - 72)
           ..lineTo(0, h - 62)
           ..close(),
         Paint()..color = const Color(0xff75859c),
@@ -567,7 +562,7 @@ class Wing extends CustomPainter {
 void _emblem(Canvas c, Part part, Color? tint) {
   const ivory = Color(0xffffefd0),
       alloy = Color(0xff9dabc3),
-      dark = Color(0xff142036);
+      dark = Color(0xff112225);
   final accent =
       tint ??
       switch (part) {

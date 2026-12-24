@@ -1,0 +1,264 @@
+import 'package:dicey_robots/campaign.dart';
+import 'package:dicey_robots/fight.dart';
+import 'package:dicey_robots/main.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Fight boss(Chassis u, List<int> faces, {Kit kit = Kit.standard}) =>
+    Fight(enemy: Enemy.collector, unit: u, seed: 7, kit: kit)
+      ..dice = faces.map(Die.new).toList();
+
+void play(Fight f) {
+  while (!f.over && f.turn < 20) {
+    final order = [0, 1, 2, 3, 4]
+      ..sort((a, b) => f.face(b).compareTo(f.face(a)));
+    for (final i in order) {
+      for (final b in [
+        Bay.cannon,
+        if (f.move().hit > 0 && f.move().guard > 0) Bay.shield,
+        Bay.fist,
+        Bay.shield,
+      ]) {
+        if (f.load(i, b)) break;
+      }
+    }
+    for (final i in order) {
+      if (f.dice[i].bay != null) {
+        while (f.tune(i, 1)) {}
+      }
+    }
+    final r = f.preview, h = f.hp, e = f.foe;
+    f.commit();
+    expect((f.hp, f.foe), (h - r.take, e - r.deal));
+    expect(Fight.restore(f.save()).save(), f.save());
+  }
+}
+
+class _RepeatableChapter extends Campaign {
+  @override
+  void begin(Enemy enemy, {bool retry = false}) =>
+      super.begin(enemy, retry: true);
+}
+
+void main() {
+  testWidgets(
+    'complete the expedition through the board and return to the hangar',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      final c = _RepeatableChapter();
+      String? saved;
+      await t.pumpWidget(
+        ChapterApp(state: c, save: (s) => saved = s, animate: false),
+      );
+      Future<void> press(Finder f) async {
+        await t.ensureVisible(f);
+        await t.tap(f);
+        await t.pumpAndSettle();
+      }
+
+      Future<void> button(String text) => press(find.text(text));
+      Future<void> win() async {
+        while (!c.fight!.over) {
+          final plan = Fight.restore(c.fight!.save());
+          final order = [0, 1, 2, 3, 4]
+            ..sort((a, b) => plan.face(b).compareTo(plan.face(a)));
+          for (final i in order) {
+            for (final b in [
+              Bay.cannon,
+              if (plan.move().hit > 0 && plan.move().guard > 0) Bay.shield,
+              Bay.fist,
+              Bay.shield,
+            ]) {
+              if (!plan.load(i, b)) continue;
+              await press(
+                find.byWidgetPredicate(
+                  (w) => w is Draggable<int> && w.data == i,
+                ),
+              );
+              while (plan.tune(i, 1)) {
+                await press(find.byTooltip('Tune up'));
+              }
+              await press(find.byKey(ValueKey(b)));
+              break;
+            }
+          }
+          if (plan.enemy == Enemy.collector && plan.turn == 2) {
+            await button('Entrench');
+            await button('Preview Entrench');
+            await button('Undo power');
+            await button('Entrench');
+            await button('Preview Entrench');
+            expect(Campaign.restore(saved).fight!.powered, true);
+          }
+          await button('Attack');
+        }
+        expect(c.fight!.foe, 0);
+        await button('CONTINUE');
+      }
+
+      for (final name in [
+        'Investigate signal',
+        'Open final record',
+        'Reactivate defence',
+        'Open hangar',
+        'Anvil',
+        'Wake Anvil',
+        'Protect the hangar',
+      ]) {
+        await button(name);
+      }
+      await win();
+      await button('Flooded conduit');
+      await button('Face Siphon');
+      await win();
+      await button('Shield spare');
+      await button('Approach reactor');
+      await button('Defend the reactor');
+      await win();
+      for (final name in [
+        'Restore power',
+        'Stop the shutter',
+        'Listen to signal',
+        'Return to hangar',
+      ]) {
+        await button(name);
+      }
+      expect(c.step, StepId.hangar);
+      expect(Campaign.restore(saved).cleared, true);
+    },
+  );
+
+  test('two tutorial openings', () {
+    for (final defensive in [true, false]) {
+      final f = Campaign()..begin(Enemy.needle);
+      final b = f.fight!;
+      for (int i = 0; i < 5; i++) {
+        b.load(
+          i,
+          (defensive
+              ? [Bay.cannon, Bay.shield, Bay.fist, Bay.shield, Bay.fist]
+              : [Bay.cannon, Bay.cannon, Bay.shield, Bay.fist, Bay.shield])[i],
+        );
+      }
+      expect((b.preview.deal, b.preview.take), defensive ? (18, 0) : (24, 3));
+      b.commit();
+      expect(b.dice.map((d) => d.value), [5, 2, 3, 4, 5]);
+    }
+  });
+  test('copy is virtual, reversible and costs just one replacement', () {
+    final f = boss(Chassis.magpie, [6, 3, 4, 2, 1]);
+    expect(f.tunes, 3);
+    expect(f.activate(0), false);
+    f.load(0, Bay.cannon);
+    expect(f.activate(0), true);
+    expect(f.preview.deal, 12);
+    final copy = Fight.restore(f.save());
+    expect(copy.preview, f.preview);
+    copy.tune(1, 1);
+    expect(copy.powered, false);
+    f.commit();
+    expect(f.queue.first, 2);
+    expect(f.available, false);
+  });
+  test('carry expires and Entrench converts surplus', () {
+    final f = boss(Chassis.anvil, [5, 3, 5, 6, 1])..turn = 2;
+    f.load(0, Bay.shield);
+    f.commit();
+    expect(f.carry, 4);
+    f.commit();
+    expect(f.carry, 0);
+    final g = boss(Chassis.anvil, [5, 3, 5, 6, 1])
+      ..turn = 1
+      ..carry = 3;
+    g.load(0, Bay.shield);
+    g.load(1, Bay.shield);
+    g.activate(0);
+    expect((g.preview.deal, g.preview.take), (7, 0));
+    g.commit();
+    expect(g.carry, 0);
+  });
+  test(
+    'synchronizing cancels Drop, restores unspent targets and respects sockets',
+    () {
+      final f = boss(Chassis.spark, [4, 4, 4, 5, 1])..turn = 3;
+      for (int i = 0; i < 4; i++) {
+        f.load(i, i < 2 ? Bay.cannon : Bay.fist);
+      }
+      expect(f.activate(4, 0), false);
+      expect(f.resonance, true);
+      expect(f.activate(0, 3), true);
+      expect(f.active, Finish.four);
+      expect(f.preview.take, 0);
+      f.commit();
+      expect(f.move().hit, 12);
+      final g = boss(Chassis.spark, [4, 4, 4, 5, 1]);
+      g.activate(3, 4);
+      g.commit();
+      expect(g.face(4), 1);
+    },
+  );
+  test('gear and lethal attack', () {
+    for (final k in Kit.values) {
+      final f = boss(Chassis.magpie, [3, 3, 3, 4, 5], kit: k)..foe = 1;
+      f.load(0, Bay.fist);
+      f.load(1, Bay.shield);
+      expect(f.tune(0, 1), k != Kit.drill);
+      expect(f.tune(1, 1), k != Kit.armour);
+      expect(f.load(2, Bay.cannon), k == Kit.light);
+      f.load(3, Bay.cannon);
+      expect(f.preview.take, 0);
+      expect(f.output(Bay.cannon), k == Kit.light ? 8 : 4);
+      expect(f.maxHull, k == Kit.plate ? 68 : 60);
+    }
+  });
+  for (final u in Chassis.values) {
+    for (final route in [Enemy.clasp, Enemy.siphon]) {
+      test('${u.title} through ${route.title}, refit, resume and clear', () {
+        final c = Campaign()
+          ..select(u)
+          ..begin(Enemy.needle);
+        play(c.fight!);
+        c.victory();
+        expect(c.step, StepId.route);
+        c.begin(route, retry: true);
+        play(c.fight!);
+        c.victory();
+        expect(c.step, StepId.gantry);
+        c.recover(c.options.first);
+        c.recover(Kit.light);
+        expect(c.blueprints.length, 1);
+        final saved = Campaign.restore(c.save());
+        for (final k in [Kit.standard, c.options.first]) {
+          saved.fitted = k;
+          saved.begin(Enemy.collector, retry: true);
+          final before = saved.fight!.save();
+          saved.fight!.commit();
+          saved.begin(Enemy.collector, retry: true);
+          expect(saved.fight!.save(), before);
+          play(saved.fight!);
+          saved.victory();
+          expect(saved.step, StepId.lens);
+          expect(Campaign.restore(saved.save()).cleared, true);
+        }
+      });
+    }
+  }
+  testWidgets('chapter scenes fit compact phones and tablets', (t) async {
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    for (final size in [const Size(320, 568), const Size(820, 1100)]) {
+      t.view.physicalSize = size;
+      for (final stage in StepId.values) {
+        final c = Campaign()..step = stage;
+        if (stage == StepId.fight) c.begin(Enemy.collector);
+        await t.pumpWidget(
+          ChapterApp(key: UniqueKey(), state: c, save: (_) {}, animate: false),
+        );
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull, reason: stage.name);
+      }
+    }
+  });
+}

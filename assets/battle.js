@@ -431,7 +431,7 @@ function make(A, ui, me, it) {
     const hurt = (n) => {
       foe = Math.max(0, foe - n);
       ui.hp(hp, foe);
-      if (foe > 0 && foe < 50) shed(it);
+      if (foe > 0 && foe < it.maxHull/2) shed(it);
     };
     const guard = r.guard > 0 ? tw(it.p, { guardArm: 1, armLx: -1.3, foreLx: -0.2 }, 280, 'back') : null;
     if (r.shield || (r.fin && r.fin.wall)) {
@@ -452,6 +452,12 @@ function make(A, ui, me, it) {
       });
       relax(me, 280);
       if (r.fin) await wait(200);
+    }
+    if (r.bonus && foe) {
+      const n = Math.min(foe,r.bonus);
+      land(it,front(it),n,.65);
+      hurt(n);
+      await wait(260);
     }
     if (r.fin && foe) {
       const n = Math.min(foe, r.fin.dmg);
@@ -486,7 +492,7 @@ function make(A, ui, me, it) {
           const q = d === undefined ? n : Math.min(hp, d);
           hp = Math.max(0, hp - q);
           ui.hp(hp, foe);
-          if (hp > 0 && hp < 30) shed(me);
+          if (hp > 0 && hp < me.maxHull/2) shed(me);
           return q;
         };
       if (r.move.id === 'cannon') await shell(it, r.block, hitMe);
@@ -519,8 +525,8 @@ function make(A, ui, me, it) {
       m.big = null;
       m.dice = {};
     }
-    it.broken = foe < 50;
-    me.broken = hp < 30;
+    it.broken = foe < it.maxHull/2;
+    me.broken = hp < me.maxHull/2;
     fx.clear();
     A.view.busy = false;
     Object.assign(A.view, A.home);
@@ -559,8 +565,8 @@ function make(A, ui, me, it) {
     if (puff > 0.22) {
       puff = 0;
       for (const [m, v, max] of [
-        [me, hp, 60],
-        [it, foe, 100],
+        [me, hp, me.maxHull],
+        [it, foe, it.maxHull],
       ])
         if (v < max * 0.45 && Math.random() < 0.7) {
           const p = at(m, 'torso');

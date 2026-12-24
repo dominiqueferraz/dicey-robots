@@ -1,3 +1,4 @@
+import 'package:dicey_robots/art.dart';
 import 'package:dicey_robots/fight.dart';
 import 'package:dicey_robots/main.dart';
 import 'package:flutter/widgets.dart';
@@ -53,6 +54,23 @@ void main() {
           tester.getRect(find.byType(DragTarget<int>).at(i)),
         tester.getRect(die(6)),
       ];
+      void checkButton(String text) {
+        final caption = find.text(text);
+        final button = find.ancestor(
+          of: caption,
+          matching: find.byWidgetPredicate(
+            (w) => w is CustomPaint && w.painter is Trigger,
+          ),
+        );
+        final center =
+            tester.getCenter(button) - const Offset(0, Trigger.depth / 2);
+        final actual = tester.getCenter(caption);
+        expect(actual.dx, closeTo(center.dx, .5));
+        expect(actual.dy, closeTo(center.dy, .5));
+      }
+
+      checkButton('Reroll');
+      checkButton('Wait');
       final original = layout();
       for (final name in ['Fist', 'Cannon', 'Shield']) {
         expect(find.text(name), findsOneWidget);
@@ -104,6 +122,16 @@ void main() {
       expect(layout(), original);
       await tester.tap(die(3));
       await tester.pump();
+      final hold = tester.getRect(find.bySemanticsLabel('Hold die'));
+      final down = tester.getRect(find.byTooltip('Tune down'));
+      final up = tester.getRect(find.byTooltip('Tune up'));
+      for (final rect in [hold, down, up]) {
+        expect(rect.height, greaterThanOrEqualTo(48));
+        expect(rect.center.dy, down.center.dy);
+        expect(rect.bottom, lessThan(tester.getTopLeft(die(3)).dy));
+      }
+      expect(down.left - hold.right, greaterThanOrEqualTo(12));
+      expect(up.left, greaterThan(down.right));
       await tester.tap(find.byTooltip('Tune up'));
       await tester.pump();
       expect(layout(), original);
@@ -115,6 +143,7 @@ void main() {
       );
       await tester.pump();
       expect(s.preview.deal, 4);
+      checkButton('Attack');
       final empty = find.byKey(const ValueKey('empty-hand-2'));
       expect(tester.widget<Container>(empty).child, isNull);
       expect(

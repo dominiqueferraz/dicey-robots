@@ -19,9 +19,18 @@ function make(el, robots) {
     H = el.clientHeight || 1;
     el.width = Math.round(W * D);
     el.height = Math.round(H * D);
-    unit = Math.min(W / 7.85, H / 5.6, Math.max(10, (H - 76) / 4.72));
-    const extra = Math.max(0, H - 76 - 4.72 * unit);
-    base = H + .14 * unit - Math.min(.65 * unit, extra * .48);
+    // Reserve space for both the intent bubbles and the lip of the deck.
+    unit = Math.min(W / 7.85, H / 5.6, Math.max(10, (H - 72) / 4.93));
+    const extra = Math.max(0, H - 72 - 4.93 * unit);
+    base = H - .36 * unit - Math.min(.48 * unit, extra * .4);
+    if(robots.stage){
+      unit=Math.min(W/7.85,H/5.36);
+      base=H*.94;
+      if(robots.stage==='hangar'||robots.stage==='gantry'){
+        unit=Math.min(W/7.3,H/5.17);
+        base=H*.91;
+      }
+    }
     if (!view.busy) Object.assign(view, home);
   }
   // world point to page pixels
@@ -249,75 +258,67 @@ function make(el, robots) {
     c.fillStyle = f;
     c.fillRect(x, -y - h, w, h);
   };
-  // Generate the skyline once. Nearer towers move farther during camera pans.
-  function skyline(seed, width, height) {
-    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    // Cache world-space geometry so every camera frame needs just two fills.
-    const buildings = new Path2D(), windows = new Path2D();
-    buildings.rect(-24,0,48,3);
-    for (let x = -20; x < 20;) {
-      const w = width * (.45 + rand()), h = height * (.25 + rand() ** 2);
-      buildings.rect(x,-h,w,h+.01);
-      if (rand() < .18) buildings.rect(x+w*.4,-h-.13,.014,.14);
-      const lights = Math.floor(rand()*256);
-      for (let i=0;i<8;i++) {
-        if (lights & (1<<i)) windows.rect(x+w*(.22+.46*(i%2)),-h+.019+.062*(i>>1),.023,.029);
+  function chapter(v) {
+    const {stage,elapsed:t} = robots;
+    if (!stage) return;
+    c.save();
+    c.translate(v.x,v.y);
+    c.scale(v.s,v.s);
+    const top=v.y/v.s;
+    const ring=(x,y,r,stroke,width,flat=1)=>{
+      c.beginPath();
+      c.ellipse(x,-y,r,r*flat,0,0,2*PI);
+      c.strokeStyle=stroke;
+      c.lineWidth=width;
+      c.stroke();
+    };
+    function bird(x,y,s) {
+      c.save();c.translate(x,-y);c.scale(s,s);
+      c.fillStyle=INK;c.beginPath();c.ellipse(0,0,.16,.105,-.25,0,2*PI);c.fill();
+      c.beginPath();c.arc(.12,-.09,.082,0,2*PI);c.fill();
+      rect(.19,.07,.073,.027,'#ffba44');
+      rect(.14,.102,.02,.02,'#fffbd9');
+      c.rotate(.42);rect(-.3,-.03,.25,.056,INK);c.restore();
+    }
+    if (['lake','orbit','archive','city'].includes(stage)) {
+      const y=top*.61;
+      if(stage==='orbit'||stage==='archive'){
+        const x=stage==='archive'?0:Math.max(0,3-t*1.3);
+        ring(x,y,2.43,INK,.43,.22);
+        ring(x,y,2.35,'#ff7555',.055,.22);
+        for(let i=-4;i<=4;i++)rect(x+i*.57,y-.81+.02*i*i,.12,.24,INK);
+        if(stage==='archive'){
+          for(let i=-2;i<=2;i++)ring(i*1.6,top*.82+Math.sin(i)*.32,.42,INK,.13,.24);
+          rect(-.04,0,.08,y,'#ff744c');
+        }
       }
-      x += w + rand()*.04;
-    }
-    return { buildings, windows };
-  }
-  const distant = skyline(97,.21,.66), near = skyline(19,.15,.48),
-    towers = skyline(61,.29,.88), roofs = skyline(39,.27,.72);
-  function city(v, row, depth, bottom, color) {
-    c.save();
-    c.translate(W/2 + (v.x-W/2)*depth, bottom);
-    c.scale(v.s,v.s);
-    c.fillStyle = color;
-    c.fill(row.buildings);
-    c.fillStyle = '#ffd894';
-    c.fill(row.windows);
-    c.restore();
-  }
-  function back(v) {
-    const sky = c.createLinearGradient(0,0,0,H);
-    sky.addColorStop(0,'#34374d');
-    sky.addColorStop(.34,'#71657a');
-    sky.addColorStop(.72,'#f4bc92');
-    sky.addColorStop(1,'#ffda9a');
-    c.fillStyle = sky;
-    c.fillRect(0,0,W,H);
-    c.save();
-    c.translate(W/2 + (v.x-W/2)*.15,v.y);
-    c.scale(v.s,v.s);
-    c.fillStyle = '#cb917c';
-    c.beginPath();
-    c.moveTo(-24,4);
-    for(let i=-14;i<=14;i++) c.lineTo(i*1.65,-.53-.27*Math.cos(i*2.7+2));
-    c.lineTo(24,4);
-    c.fill();
-    // Patrol aircraft give the viewer a human scale high above the roofline.
-    for(const [x,y] of [[.05,3.69],[.53,3.98]]) {
-      rect(x-.08,y,.18,.043,'#282636');
-      rect(x-.04,y+.038,.09,.025,'#282636');
-      rect(x-.09,y+.081,.2,.012,'#282636');
-      rect(x+.085,y+.015,.027,.026,'#ff7555');
+      c.save();
+      if(stage==='city') {
+        for(let i=-5;i<=4&&i<t*4-4;i++)rect(i,top*.28,.12,.05,'#ffe398');
+      }
+      c.translate(0,3.4-top*.43);
+      rect(-2.1,-4,.11,7.07,INK);
+      rect(-2.23,2.62,.36,.72,INK);
+      for(let i=0;i<3;i++)ring(-2.05,2.78+i*.2,.055,'#bc8268',.06);
+      bird(-2.05,3.44,1);
+    } else if(['signal','nest','override'].includes(stage)){
+      const lift=stage==='override'?Math.min(t,1)*.56:0;
+      for(let i=0;i<top/.64;i++){
+        rect(-1.2,1.55+i*.64+lift,4.3,.638,'#354e51');
+        rect(-1.2,2.16+i*.64+lift,4.3,.016,'#879281');
+      }
+      c.font='bold 1.1px sans-serif';c.fillStyle='#f7c489';c.fillText('03',.18,-2.63-lift);
+      rect(-1.2,1.45+lift,4.3,.1,'#ffad58');
+      rect(-1.2,.89,4.3,.16,INK);
+      for(let i=0;i<8;i++)rect(.62+i*.043,1.03+i*.025,.64,.046,i%2?INK:'#985742');
+      const flight=stage==='override'?Math.min(2,t):0;
+      bird(1.07+flight,1.29+flight*.32,.85);
+    } else if(stage==='lens'){
+      for(let i=0;i<3;i++)ring(0,top*.52,1.2-i*.32,i%2?'#ff7756':INK,.15,.71+.2*Math.sin(t+i));
+      ring(0,top*.52,.18,'#fff4bb',.32);
+
     }
     c.restore();
-    city(v,distant,.38,v.y-.42*v.s,'#ae766b');
-    city(v,near,.68,v.y-.21*v.s,'#76505a');
-  }
-  function foreground(v) {
-    // The fight happens inside the city. Close rooftops occlude the shins
-    // and scroll faster than the distant blocks during a camera pan.
-    const haze = c.createLinearGradient(0,v.y-1.25*v.s,0,v.y);
-    haze.addColorStop(0,'rgba(250,176,133,0)');
-    haze.addColorStop(1,'rgba(250,176,133,.68)');
-    c.fillStyle = haze;
-    c.fillRect(0,v.y-1.25*v.s,W,H);
-    city(v,towers,1.12,v.y-.13*v.s,'#573e50');
-    city(v,roofs,1.28,v.y+.28*v.s,'#302635');
-    city(v,near,1.4,H+.08*v.s,'#211f30');
   }
   function step(dt) {
     time += dt;
@@ -342,15 +343,16 @@ function make(el, robots) {
   function draw() {
     c.setTransform(D, 0, 0, D, 0, 0);
     const v = cam();
-    back(v);
+    drawLocation(c,robots,v,W,H,time);
+    if (!robots.stage || (robots.place && robots.list.length === 2)) {
+      drawBattleDeck(c,robots.place,v,W,H);
+    }
+    chapter(v);
+    const dv = { x: v.x * D, y: v.y * D, s: v.s * D };
+    if(robots.stage==='hangar') drawHangar(c,robots,v,W,H,dv);
     c.translate(v.x, v.y);
     c.scale(v.s, v.s);
-    const dv = { x: v.x * D, y: v.y * D, s: v.s * D };
-    for (const m of robots.list) m.draw(c, dv);
-    c.save();
-    c.setTransform(D, 0, 0, D, 0, 0);
-    foreground(v);
-    c.restore();
+    for (const m of robots.list) if(!m.rear) m.draw(c, dv);
     effects();
     c.setTransform(1, 0, 0, 1, 0, 0);
   }

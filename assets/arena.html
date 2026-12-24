@@ -1,20 +1,21 @@
 <!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <style>
-body {margin:0;overflow:hidden;background:#34374d;font:bold 22px sans-serif;color:#1b2124}
+body {margin:0;overflow:hidden;background:#233e44;font:bold 22px sans-serif;color:#1b2124}
 canvas {display:block;width:100vw;height:100vh}
 span,b {position:absolute;transform:translateX(-50%);text-shadow:0 2px white;white-space:nowrap}
 span {animation:fade 1s forwards}
 b {top:4%;left:50%;text-transform:uppercase}
 @keyframes fade {to{margin-top:-35px;opacity:0}}
 </style>
+<!--panels-->
 <canvas></canvas><b></b>
 <script>
 /*renderer*/
-const me=Robots.magpie(), foe=Robots.anvil();
-const yard=Yard.make(document.querySelector('canvas'),{list:[foe,me]});
-let shown, last=0;
-const battle=Battle.make(yard,{
+const cast={list:[]};
+const yard=Yard.make(document.querySelector('canvas'),cast);
+let shown, last=0, me, foe, battle;
+const ui={
   hp(hp,foe){shown={hp,foe}; Duel.postMessage(JSON.stringify(shown))},
   call(text){document.querySelector('b').textContent=text},
   pop(robot,text,small){
@@ -27,10 +28,11 @@ const battle=Battle.make(yard,{
     document.body.append(el);
     setTimeout(()=>el.remove(),1050);
   }
-},me,foe);
+};
 function resize(){
   yard.size();
   yard.draw();
+  if(!battle)return;
   // Publish resting head positions once per viewport, never during idle bobbing.
   const unit = yard.toPage({x:1,y:0}).x-yard.toPage({x:0,y:0}).x;
   const anchors = [me,foe].map((robot,i)=>{
@@ -47,7 +49,25 @@ async function frame(t){
   // time step. Let chained animation promises advance between substeps.
   let remaining = last ? Math.min(.5,(t-last)/1000) : 0;
   last=t;
-  if(shown){
+  if(cast.stage && !cast.reduced){
+    cast.elapsed+=remaining;
+    for(const m of cast.list)m.t+=remaining;
+    if(cast.stage==='hangar'){
+      const k=Math.sin(Math.min(1,cast.elapsed/1.25)*Math.PI);
+      if(cast.unit==='spark'){
+        me.p.crouch=me.rest.crouch+.28*k;
+        me.p.bend=me.rest.bend+.17*k;
+        me.p.headX=-.32*k;
+      }else if(cast.unit==='anvil'){
+        me.p.shield=.58*k;
+        me.p.crouch=me.rest.crouch+.14*k;
+      }else{
+        me.p.armRx=me.rest.armRx-k*1.03;
+        me.p.headX=-.14*k;
+      }
+    }
+    yard.draw();
+  } else if(shown){
     while(remaining>0){
       const dt=Math.min(1/30,remaining);
       battle.step(dt,shown.hp,shown.foe);
@@ -60,6 +80,44 @@ async function frame(t){
 }
 document.addEventListener('visibilitychange',()=>{last=0});
 function display(state,reset){
+  if(state.stage || !battle){
+    me=Robots.chassis(state.unit);
+    me.kit=state.kit;
+    me.maxHull=state.maxHull;
+    foe=state.enemy==='duel'?Robots.anvil():Robots.invader(state.enemy);
+    foe.maxHull=state.maxFoe;
+    cast.elapsed=state.reduced?4:0;
+    cast.stage=state.stage;
+    cast.unit=state.unit;
+    cast.place=({needle:'hangar',clasp:'shaft',siphon:'conduit',collector:'reactor'})[state.enemy]
+      || ({hangar:'hangar',gantry:'gantry',signal:'shutter',nest:'shutter',override:'shutter',lens:'reactor'})[state.stage];
+    cast.reduced=state.reduced;
+    cast.list=[foe,me];
+    if(state.stage){
+      shown=battle=null;
+      if(state.enemy){
+        me.x=-2.1;foe.x=2.1;foe.dir=-1;
+      }else if(state.stage==='hangar'){
+        const others=['magpie','anvil','spark'].filter(n=>n!==state.unit).map(Robots.chassis);
+        others[0].x=-2.57;others[1].x=2.57;
+        me.scale=state.unit==='anvil'?1.03:1.1;
+        if(state.unit==='anvil')me.x=-.16;
+        others[1].dir=-1;
+        for(const m of others){
+          m.scale = .82;
+          m.rear = true;
+        }
+        cast.list=[...others,me];
+      }else if(state.stage==='override'){
+        me.x=-1.83;me.p.armRx=-1.12;me.p.foreRx=-.26;
+        cast.list=[me];
+      }else cast.list=state.stage==='gantry'?[me]:[];
+      resize();
+      return;
+    }
+    battle=Battle.make(yard,ui,me,foe);
+    resize();
+  }
   shown=state;
   if(reset)battle.reset(state.hp,state.foe);
   battle.show(state.loads,state.move);
@@ -72,5 +130,5 @@ async function play(state,result,faces){
   finally {Battle.fast(false);Duel.postMessage('done')}
 }
 requestAnimationFrame(frame);
-Duel.postMessage('ready');
+window.addEventListener('load', () => Duel.postMessage('ready'));
 </script>

@@ -1,0 +1,39 @@
+import 'package:dicey_robots/main.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('Launch, change settings and continue from the hangar', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(ChapterApp.launch(prefs));
+    await tester.pumpAndSettle();
+    Future<void> press(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await press(find.text('Settings'));
+    await press(find.text('Tutorial tips'));
+    await press(find.byTooltip('Close'));
+    await press(find.text('NEW GAME'));
+    await press(find.text('Skip to hangar'));
+    await press(find.text('Spark'));
+    await press(find.byTooltip('Chapter menu'));
+    await press(find.text('Home'));
+    expect(find.textContaining('Spark'), findsOneWidget);
+    await press(find.text('CONTINUE'));
+    expect(find.text('Wake Spark'), findsOneWidget);
+    await press(find.text('Wake Spark'));
+    await press(find.text('Protect the hangar'));
+    await press(find.byTooltip('Guide and restart'));
+    expect(find.text('Show tutorial tips'), findsOneWidget);
+    await tester.ensureVisible(find.text('Home'));
+    await press(find.text('Home'));
+    expect(find.textContaining('Needle'), findsOneWidget);
+  });
+}

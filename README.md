@@ -4,7 +4,11 @@ This Flutter game uses Dart package `dicey_robots` and bundle ID `group.kleinfou
 
 ## Campaign design
 
-The [game design](docs/game-design.md) covers the world, mecha, combat and campaign progression. [Chapter 1 · Awakening](docs/awakening.md) follows the first expedition from the opening scene through the boss and its aftermath. Both describe proposed campaign content. The current build contains the duel below.
+The [game design](docs/game-design.md) covers the world, mecha, combat and campaign progression. [Chapter 1 — Awakening](docs/awakening.md) follows the first expedition from the opening scene through the boss and its aftermath. The home screen shows **New Game** on first launch. **Continue** returns to the saved scene or battle. Starting over requires confirmation and replaces the campaign and its unlocks. Choose **Home** in the chapter or battle menu to leave without losing progress. **Settings** controls the first battle’s tutorial tips and whether the enemy forecast starts expanded. Use **Skip to hangar** to go straight to mecha selection. Open the gear menu for **Classic duel** in the opening or hangar. It has its own save. The hangar menu also holds unit records, storage and replay options.
+
+Choose Magpie for an extra tuning step, Anvil for up to four points of carried block or Spark for two bonus damage when loading a pair. Needle’s optional gold tips guide blocking, attacks, straights and tuning. Toggle tips in the gear menu. After defeating Needle, select a route and recover one blueprint. Fit it or choose the standard kit. At the reactor, tap the core name to preview its effect. Attack spends the charge. Dice edits cancel the preview. Retry a loss with the same seed, or refit at the gantry before retrying the Collector. Finish the chapter to replay from route selection. Chapter 2 is a teaser.
+
+The campaign uses the same articulated renderer and combat board as the duel. The opening and ending are tap-through scenes. [Campaign tests](test/campaign_test.dart) cover the six routes, combat rules, compact layouts and a complete playthrough. Run the native input test on one device at a time with `bin/flutter test integration_test/awakening_test.dart -d <android-emulator-id>` or add `--flavor 'Dicey Robots'` for iOS.
 
 ## Playing a duel
 
@@ -29,7 +33,7 @@ The key decision is whether to spend a high die now or keep it for a later patte
 - [Arena bridge](lib/arena.dart) loads the articulated mechs, layered city and combat choreography into an offline platform WebView. The renderer receives a resolved turn and reports intermediate health for display. No web server or Node installation is required.
 - [Rule tests](test/fight_test.dart) include the TypeScript seed 42 sequence across two bags. [Widget tests](test/widget_test.dart) exercise compact phones, larger phones and tablets. [Device test](integration_test/duel_test.dart) exercises a live WebView and verifies cannon playback and combo selection.
 
-The launcher icon is derived from the supplied orange die SVG. Barlow and Big Shoulders are distributed under the [Barlow license](fonts/barlow-OFL.txt) and [Big Shoulders license](fonts/bigshoulders-OFL.txt).
+The launcher icon and Reservoir title artwork show Magpie with a blackbird. The home screen and opening use hand-drawn vector lettering. Two four-panel illustrations supply the scenery for the offline renderer. It draws the articulated mecha, effects and story events over the appropriate panel. Five ivory pips are inset in the side of its angular head. Barlow and Big Shoulders are distributed under the [Barlow license](fonts/barlow-OFL.txt) and [Big Shoulders license](fonts/bigshoulders-OFL.txt).
 
 ## Develop and test
 

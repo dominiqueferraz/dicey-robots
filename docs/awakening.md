@@ -1,6 +1,8 @@
-# Chapter 1 · Awakening
+# Chapter 1 — Awakening
 
-[Campaign design](game-design.md) · Proposed first expedition · No campaign systems are in the current build.
+[Campaign design](game-design.md) — First playable expedition
+
+**Build notes.** The playable chapter uses tap-through illustrations in the duel renderer. The shot list and inspection gestures below describe the intended direction. The current hangar uses three named selection buttons and distinct wake poses. Route tabs preview the shaft or conduit, salvage and the first two moves. Each fight keeps the location shown in its preview. Text and die highlights guide the first turns. The gantry shows equipped effects and core charge. The live power preview opens in the boss fight. The hangar gear menu contains the last unit record, storage and replays. The city signal previews Chapter 2. Cinematic staging, unique inspection gestures and a dedicated archive remain design targets.
 
 **Mission** — Bring the defence facility back online before the invaders strip its reactor.
 
@@ -10,7 +12,7 @@
 
 Budget 10–15 minutes for a first clear. Three duels, one fork, one fitting stop. No currencies, research menus, Heat, random afflictions or compulsory reading. Design both routes to be winnable with every starter.
 
-## 1 · Before the title
+## 1 — Before the title
 
 Target 30–40 seconds to the hangar. Allow **Skip to hangar** immediately and replay from the archive. No narrator. Keep each terminal line on screen until legible. Respect reduced motion and let a tap advance a settled shot.
 
@@ -19,14 +21,14 @@ Target 30–40 seconds to the hangar. Allow **Skip to hangar** immediately and r
 | 1 | In morning light a small bird pulls copper wire from an ivy-covered traffic signal. Pull back to reveal a highway disappearing into a lake. A mecha's hand rises from the water like a small island. | None |
 | 2 | The bird lands on a nest in the hand. A shadow crosses the lake against the direction of the clouds. Loose pieces of metal lift from the shore. | None |
 | 3 | High above, separate black arcs turn until they describe a circle. Cut to a matching outline on an old, cracked display underground. | ORBITAL ANOMALY DETECTED / COMPARING HISTORICAL SIGNATURES… / MATCH FOUND |
-| 4 | Two records align. The old one shows a sky filled with circles. Hold on the last entry in the human archive. | FIRST INVASION · FINAL RECORD / HUMANITY EXTINCT |
+| 4 | Two records align. The old one shows a sky filled with circles. Hold on the last entry in the human archive. | FIRST INVASION — FINAL RECORD / HUMANITY EXTINCT |
 | 5 | A relay closes. A line of lights travels down a flooded tunnel, illuminating roots and a bird's nest under a shutter marked 03. | THREAT CLASSIFICATION: EXTINCTION / REACTIVATING PLANETARY DEFENCE / CONTACTING COMMAND… / NO RESPONSE |
 | 6 | Hangar doors part behind the title **DICEY ROBOTS**. Three optics catch the light. | AVAILABLE DEFENCE UNITS: 3 / AVAILABLE PILOTS: 0 / ENABLING AUTONOMOUS OPERATION |
 
 The nest under shutter 03 matters later. Frame it clearly in the strip of daylight beneath the door. The bird motif connects the exterior to the facility without implying a centuries-old nest.
 
 <a id="selection"></a>
-## 2 · Choose a mecha
+## 2 — Choose a mecha
 
 The camera stays on one hangar. Show all three silhouettes with names. Tap a bay or use labelled previous and next controls to bring it forward. Show hull, passive, power and a single line from memory. Offer **Wake Magpie**, **Wake Anvil** or **Wake Spark**. Start on Magpie. Browsing changes nothing. Confirmation saves the choice and begins the breach. The other two remain available on return.
 
@@ -36,9 +38,11 @@ The camera stays on one hangar. Show all three silhouettes with names. Tap a bay
 | Inspect animation | Catches a falling bolt and pockets it | Braces a sagging beam over the adjacent bay | Lights up every lamp in the row, then dims sheepishly |
 | Last record | “Bring everyone home.” | “Hold until evacuation is complete.” | “Field trials pending.” |
 | Hull | 60 | 85 | 50 |
-| Passive card | **Resourceful** · First tuning step is free. | **Reinforced** · Keep up to 4 unused block. | **Resonance** · Load a pair for +2 damage. |
-| Core card | **Spare Parts** · Copy a loaded die. | **Entrench** · Double shield. Strike with the excess. | **Synchronize** · Make one die match another. |
+| Passive card | **Resourceful** — First tuning step is free. | **Reinforced** — Keep up to 4 unused block. | **Resonance** — Load a pair for +2 damage. |
+| Core card | **Spare Parts** — Copy a loaded die. | **Entrench** — Double shield. Strike with the excess. | **Synchronize** — Make one die match another. |
 | Suggested for | Adjusting a hand | Planning defence | Chasing combinations |
+
+Magpie has a swept crest, a hinged feather guard and recovery jaws. Anvil braces behind a tower shield, with a recoil rail seated in the shoulder. Spark crouches on long lower legs and carries a circular capacitor that swings forward to block. The hangar previews an arm lift, a shield brace and a running start respectively.
 
 All three start with Fist, Cannon and Shield. Keep their original silhouettes visible during play. Read the card in a stable order for assistive technology. Do not assign difficulty by colour.
 
@@ -52,48 +56,48 @@ Cores come online at the fitting stop. Start the boss with one full activation s
 
 Tap the core to preview, then choose highlighted legal targets as needed. **Undo power** restores the pre-power arrangement. Editing dice or rerolling first cancels the preview and shows why. Selecting a routine keeps the power preview. Only Attack spends the charge. Indicate missing targets in text. No interaction should silently spend a power.
 
-## 3 · Breach at the hangar
+## 3 — Breach at the hangar
 
 The chosen unit frees itself from the docking clamps. A many-jointed lens slips through a crack in the roof. It sweeps past the mecha and focuses on the lit cable leading underground. One filament cuts the cable. Emergency lighting comes on.
 
 > LOCAL POWER ONLY<br>
-> HOSTILE SCOUT · NEEDLE<br>
+> HOSTILE SCOUT — NEEDLE<br>
 > PROTECT THE HANGAR
 
-**Needle · Scout · 38 HP.** Repeat the sequence below. All move tables show raw hit and guard. Only the boss escalates.
+**Needle — Scout — 32 HP.** Repeat this sequence. Only the boss escalates.
 
-| Move | Hit | Guard | Tell |
+| Move | Hit | Guard | Lesson |
 | --- | ---: | ---: | --- |
-| Probe | 9 | 3 | Three plates close around the lens |
-| Scan | 0 | 6 | Lens turns toward the cable |
-| Pierce | 12 | 0 | Plates open into a needle |
+| Probe | 6 | 1 | One six blocks the whole hit. Cannon bypasses guard. |
+| Scan | 0 | 0 | Check the forecast and experiment with tuning safely. |
+| Pierce | 6 | 0 | Use a shield or finish the fight before retaliation. |
 
-Use the real seed 7 opening hand **4, 6, 2, 3, 1** and queue **5, 2, 3, 4, 5** on the first attempt. Keep all legal actions available. Dismiss each hint when the player demonstrates the action or commits. Surface at most one hint at a time.
+Start and retry with seed 7. The hand is **4, 6, 2, 3, 1** and the queue is **5, 2, 3, 4, 5**. Show one short gold tip at a time. Mark the suggested die and destination without locking any controls. Recompute after each edit or reroll. The gear menu can hide the tips for this fight.
 
-1. Pulse the incoming 9 and trace a path from 6 to Shield. **“Block with a die.”** The preview drops to 3. Tap the loaded die to undo. If the player attacks instead, show their actual damage.
-2. Trace a path from 4 to Cannon if still available. **“Cannon ignores guard.”** Tapping a low die shows legal destinations and the cost of tuning it to four.
-3. When a straight is one load away, outline the missing face and its legal sockets. **“Load four in a row.”** On activation animate the +12 into the existing total. Tapping the selected routine saves it.
-4. Pulse **Attack** after a meaningful allocation. On turn two draw attention to Scan and the following Pierce. **“No hit this turn. Look ahead.”** Let the player discover why saving a die can matter.
+1. Tap 6, then Shield. Incoming damage falls to zero. Tap a loaded die to undo.
+2. Load 4 in Cannon and 3 and 2 in Fist. Guard absorbs one point from Fist.
+3. Load 1 in Shield to complete 1–4 across parts. Rail shot adds 12. Attack for 20 total.
+4. Tap Scan to see Pierce. Tune the 3 to 4 with +. Load it and a 5 in Cannon and the other 5 in Fist. Attack for a knockout. Unused dice carry over if the fight continues.
 
-**Two legal openings.** With Cannon 4+6, Fist 3 and Shield 2+1, Rail shot deals 22 total and the mecha takes 6. With Shield 6+3, Cannon 4 and Fist 2+1, the same routine deals 16 and the mecha takes zero. Neither has a pair. Both spend the hand and receive the five queued replacements. No particular allocation is required to proceed.
+**Other openings.** With Cannon 4+6, Fist 3 and Shield 2+1, Rail shot deals 24 total and the mecha takes 3. With Shield 6+3, Cannon 4 and Fist 2+1, the same routine deals 18 and the mecha takes zero.
 
 On victory the Scout collapses. Its detached lens keeps trying to point through the floor. The mecha follows the cable to a schematic. The reactor is still running. Something is taking it apart.
 
-## 4 · Choose a way down
+## 4 — Choose a way down
 
 > REACTOR OUTPUT FALLING<br>
 > TWO ACCESS ROUTES AVAILABLE
 
 Show two illuminated paths on the same cutaway. Selecting either previews its opponent, first two moves and guaranteed recovery options. **Enter** commits. No real-time countdown. Restore full hull at the hangar before departure. Record the other route for replay.
 
-| | A · Maintenance shaft | B · Flooded conduit |
+| | A — Maintenance shaft | B — Flooded conduit |
 | --- | --- | --- |
 | Read before entry | “Heavy guard. Recover a low-die weapon.” | “Heavy hits. Recover low-die armour.” |
 | Opponent | Clasp, a Sentinel clamped to the lift | Siphon, a Harvester draining a submerged cable |
 | Hull | 58 | 54 |
-| First move | Lock · 6 hit, 10 guard | Draw · 12 hit, 1 guard |
-| Second move | Shear · 14 hit, 0 guard | Vent · 0 hit, 5 guard |
-| Third move | Reset · 4 hit, 6 guard | Discharge · 16 hit, 0 guard |
+| First move | Lock — 6 hit, 10 guard | Draw — 12 hit, 1 guard |
+| Second move | Shear — 14 hit, 0 guard | Vent — 0 hit, 5 guard |
+| Third move | Reset — 4 hit, 6 guard | Discharge — 16 hit, 0 guard |
 | Repeat | Lock → Shear → Reset | Draw → Vent → Discharge |
 | What to notice | Its plates part just before Shear. Save fists for the opening or fire through the plates. | The cable brightens during Vent. Save shield dice for Discharge or use a cancelling routine. |
 
@@ -107,20 +111,20 @@ Choose one recovery. Record the blueprint, preview the swap and allow **Fit** or
 
 | Choice | Mount and rule | Trade-off against the boss |
 | --- | --- | --- |
-| A only · Drill | Replaces Fist. Accept 1–3, double the sum, subtract guard once. | Two threes hit for 12 on an open turn. Fives and sixes lose a destination. |
-| B only · Reactive armour | Replaces Shield. Accept 1–3, double the sum for block. Counts as shield for Anvil. | Two threes block 12. High dice cannot protect you here. |
-| Either · Light cannon | Replaces Cannon. Accept 3–6, pierce guard, add 1 once if loaded. | Threes become useful during heavy guard. Forgo the route-specific part. |
-| Either · Shield spare | Keep standard Shield. Record its blueprint and fit a spare plate for +8 maximum and current hull this expedition. | More room for mistakes with the familiar socket rules. |
+| A only — Drill | Replaces Fist. Accept 1–3, double the sum, subtract guard once. | Two threes hit for 12 on an open turn. Fives and sixes lose a destination. |
+| B only — Reactive armour | Replaces Shield. Accept 1–3, double the sum for block. Counts as shield for Anvil. | Two threes block 12. High dice cannot protect you here. |
+| Either — Light cannon | Replaces Cannon. Accept 3–6, pierce guard, add 1 once if loaded. | Threes become useful during heavy guard. Forgo the route-specific part. |
+| Either — Shield spare | Keep standard Shield. Record its blueprint and fit a spare plate for +8 maximum and current hull this expedition. | More room for mistakes with the familiar socket rules. |
 
 The gantry fully repairs the mecha, reconnects its core and lights the control beside the portrait. Show its effect in one sentence and let the player preview a sample use on the fitting screen. This preview never consumes the real charge. The reactor schematic resolves into a live image.
 
-## 5 · First boss — The Collector
+## 5 — First boss — The Collector
 
 A ring hangs vertically around the reactor. Three slender limbs are quietly unbolting it from the floor. One places a bolt into a perfectly ordered spiral of thousands of identical bolts. The mecha steps on one. All three arms stop.
 
 The ring turns toward the player.
 
-> COLOSSUS · THE COLLECTOR<br>
+> COLOSSUS — THE COLLECTOR<br>
 > REACTOR REMOVAL IN PROGRESS
 
 **100 HP.** Use the prototype Anvil schedule under a new identity. The camera keeps the ring, working limbs and reactor visible. Animate the existing forecast before the corresponding pose. Do not conceal a second health bar or interrupt a planned turn with a phase transition.
@@ -138,7 +142,7 @@ Repeat. Each completed cycle adds 3 to every damaging move. Extract stays at zer
 
 **Defeat.** A reserve winch drags the chassis back through the blast door. Show the last move and actual hull loss. Offer **Refit** and **Retry Collector**. Restore full hull, fresh routines and one charge. Keep the salvage choice. Retry the same opening seed to support learning. Never repeat the salvage award. Earlier defeats retry the current duel at full hull. Allow a voluntary restart from selection with a clear warning about expedition progress.
 
-## 6 · After the fight
+## 6 — After the fight
 
 The ring falls apart. The reactor settles back into its cradle. The last moving arm carefully returns a bolt to its spiral.
 
@@ -147,24 +151,24 @@ The gantry extracts the ring's **Gravity lens**. Mark it **Stored for research**
 Lights return down the tunnel in the opposite direction from the opening. An automatic order appears.
 
 > SEAL EXTERIOR SHUTTERS<br>
-> 01 CLOSED · 02 CLOSED · 03 OBSTRUCTED
+> 01 CLOSED — 02 CLOSED — 03 OBSTRUCTED
 
 The camera finds the nest. The shutter lowers. A metal hand stops it.
 
 Magpie finds a recess and moves the nest with both hands. Anvil props the shutter with a broken strut. Spark pulses the motor just enough to lift the door a few centimetres. Hold on the bird slipping through. No reward toast over this moment.
 
-> SHUTTER 03 · MANUAL OVERRIDE<br>
+> SHUTTER 03 — MANUAL OVERRIDE<br>
 > AUTHORISATION: LOCAL UNIT
 
 Inside command, an old evacuation channel blinks. A mechanical voice repeats a recorded instruction from the city.
 
 > “Please remain on the platform. The next train will arrive shortly.”
 
-A diagnostic line identifies the transmitter as an active **evacuation defence unit**. The city rail map lights up, station by station. Cut to **Chapter 2 · The Silent City**. Offer **Return to hangar** and **View signal**. Keep the other approach replayable from the map.
+A diagnostic line identifies the transmitter as an active **evacuation defence unit**. The city rail map lights up, station by station. Cut to **Chapter 2 — The Silent City**. Offer **Return to hangar** and **View signal**. Keep the other approach replayable from the map.
 
-## 7 · First playable review
+## 7 — First playable review
 
-The numbers are starting hypotheses. A scratch check using the current Fight implementation reproduced the 22 dealt / 6 taken opening. For a rough boss reference, a 50 HP chassis with no passive or core won 65 of 100 seeds (0–99) against the unmodified 100 HP schedule. Median winning length was eight turns. The same policy won zero at 130 HP and 150 HP. It sorted high to low, filled Cannon first, prioritised Shield over Fist on guarded damaging turns, otherwise favoured Fist, and accepted automatic routines without tuning or rerolls. This measures one policy only. No chapter playtest or human win rate is implied.
+The numbers are starting hypotheses. Automated checks cover a lossless two-turn tutorial and a Fist-only recovery after three missed turns with all three starters. For a rough boss reference, a 50 HP chassis with no passive or core won 65 of 100 seeds (0–99) against the unmodified 100 HP schedule. Median winning length was eight turns. The same policy won zero at 130 HP and 150 HP. It sorted high to low, filled Cannon first, prioritised Shield over Fist on guarded damaging turns, otherwise favoured Fist, and accepted automatic routines without tuning or rerolls. This measures one policy only. No chapter playtest or human win rate is implied.
 
 Before locking the chapter, test the following in the running campaign.
 
