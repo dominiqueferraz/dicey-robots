@@ -87,103 +87,158 @@ extension _ChapterBoard on _BoardState {
     );
   }
 
+  void usePower(int source, [int? target]) {
+    change(() {
+      if (s.activate(source, target)) selected = null;
+    });
+  }
+
   void powerPicker() {
+    if (s.unit == Chassis.anvil) {
+      usePower(0);
+      return;
+    }
+    final spark = s.unit == Chassis.spark;
+    final indices = s.dice.asMap().keys;
     int? from;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: ink,
+      constraints: const BoxConstraints(maxWidth: 480),
       isScrollControlled: true,
       builder: (sheet) => StatefulBuilder(
         builder: (context, refresh) {
-          bool usable(int i) {
-            if (s.unit == Chassis.magpie) {
-              final bay = s.dice[i].bay;
-              return bay != null && s.slots(bay).length == 1;
-            }
-            if (from == null) {
-              return s.dice.any(
-                (d) => d.value != s.face(i) && s.legal(d.bay, s.face(i)),
-              );
-            }
-            return s.face(i) != s.face(from!) &&
-                s.legal(s.dice[i].bay, s.face(from!));
-          }
+          final source = from;
+          final faces = <int>{};
+          final choices = [
+            for (final i in indices)
+              if (!spark
+                  ? s.canActivate(i)
+                  : source != null
+                  ? s.canActivate(source, i)
+                  : indices.any((j) => s.canActivate(i, j)) &&
+                        faces.add(s.face(i)))
+                i,
+          ];
 
-          void apply(int i) {
-            if (s.unit == Chassis.spark && from == null) {
+          void pick(int i) {
+            if (spark && source == null) {
               refresh(() => from = i);
               return;
             }
             Navigator.pop(sheet);
-            change(() {
-              s.activate(from ?? i, from == null ? null : i);
-              selected = null;
-            });
+            usePower(source ?? i, source == null ? null : i);
           }
 
+          final prompt = choices.isEmpty
+              ? spark
+                    ? 'No different faces can be matched.'
+                    : 'Load a single die in a part to copy it.'
+              : !spark
+              ? 'Which die should fill its empty socket?'
+              : source == null
+              ? 'Choose a face to copy'
+              : 'Which die should become a ${s.face(source)}?';
           return SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  label(s.unit.core, size: 30, big: true, color: gold),
-                  Text(s.unit.effect),
-                  const SizedBox(height: 16),
-                  if (s.unit == Chassis.anvil)
-                    action('Preview Entrench', () => apply(0))
-                  else ...[
-                    label(
-                      s.unit == Chassis.magpie
-                          ? 'Load one die in a part. Select it here.'
-                          : from == null
-                          ? 'Select the face to copy'
-                          : 'Choose a die to become ${s.face(from!)}',
-                      color: cyan,
+                  Row(
+                    children: [
+                      if (source != null)
+                        IconButton(
+                          tooltip: 'Change face',
+                          onPressed: () => refresh(() => from = null),
+                          icon: const Icon(Icons.arrow_back_rounded),
+                        )
+                      else
+                        const SizedBox(
+                          width: 48,
+                          child: MechIcon(Part.drive, size: 26),
+                        ),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: label(
+                            s.unit.core,
+                            size: 28,
+                            big: true,
+                            color: gold,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.pop(sheet),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    prompt,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: cream,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: 12),
-                    Row(
+                  ),
+                  if (choices.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        for (int i = 0; i < 5; i++)
-                          Expanded(
-                            child: Opacity(
-                              opacity: usable(i) ? 1 : .4,
-                              child: tap(
-                                'Die ${i + 1}, ${s.face(i)}, ${usable(i) ? "available" : "unavailable"}',
-                                () {
-                                  if (usable(i)) apply(i);
-                                },
-                                Column(
-                                  children: [
-                                    Cube(
-                                      s.face(i),
-                                      40,
-                                      from == i ? gold : cream,
-                                    ),
-                                    label(
-                                      s.dice[i].bay == null
-                                          ? 'Hand'
-                                          : s.weaponName(s.dice[i].bay!),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                        for (final i in choices)
+                          powerChoice(
+                            i,
+                            spark && source == null,
+                            () => pick(i),
                           ),
                       ],
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  label('Attack spends the charge. Dice edits cancel it.'),
-                  TextButton(
-                    onPressed: () => Navigator.pop(sheet),
-                    child: const Text('Cancel'),
-                  ),
                 ],
               ),
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget powerChoice(int i, bool faceOnly, VoidCallback pick) {
+    final bay = s.dice[i].bay;
+    final place = bay == null ? 'Hand' : s.weaponName(bay);
+    final face = s.face(i);
+    return Semantics(
+      label: faceOnly ? 'Copy face $face' : 'Die ${i + 1}, $face, $place',
+      button: true,
+      excludeSemantics: true,
+      onTap: pick,
+      child: GestureDetector(
+        onTap: pick,
+        child: Container(
+          width: faceOnly
+              ? 56
+              : min(84.0, (MediaQuery.sizeOf(context).width - 56) / 4),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 13),
+          decoration: box(sky, border: blue),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Cube(face, 40, faceOnly ? gold : cream),
+              if (!faceOnly) ...[
+                const SizedBox(height: 10),
+                label(place, size: 16, color: cyan),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -16,17 +16,11 @@ class Lesson {
   final bool attack, forecast;
 
   static Lesson? forBoard(Fight fight, {int? selected, bool expanded = false}) {
-    if (fight.enemy != Enemy.needle || fight.over) return null;
+    if (fight.enemy != Enemy.needle || fight.over || fight.powered) return null;
     final fistName = fight.weaponName(Bay.fist);
     final gun = fight.weaponName(Bay.cannon);
     final guard = fight.weaponName(Bay.shield);
     final r = fight.preview;
-    if (fight.powered) {
-      return Lesson(
-        '${fight.unit.core} ready. Attack to use it.',
-        attack: true,
-      );
-    }
     if (r.deal == fight.foe) {
       return const Lesson('Attack now to finish the fight', attack: true);
     }

@@ -31,6 +31,34 @@ void main() {
     expect(preview(Finish.straight).ready, isFalse);
   });
 
+  testWidgets('invalid tuning taps leave selection, count and save alone', (
+    tester,
+  ) async {
+    final fight = Fight(seed: 42);
+    var saves = 0;
+    await tester.pumpWidget(
+      GameApp(fight: fight, animate: false, save: (_) => saves++),
+    );
+    Future<void> press(Finder target) async {
+      await tester.tap(target);
+      await tester.pump();
+    }
+
+    await press(find.bySemanticsLabel('Die 4, 6, in hand'));
+    await press(find.byTooltip('Tune up'));
+    expect(find.text('Tune  2'), findsOneWidget);
+    expect(saves, 0);
+    await press(find.byTooltip('Tune down'));
+    await press(find.byTooltip('Tune down'));
+    await press(find.byTooltip('Tune down'));
+    expect(fight.face(3), 4);
+    expect(find.text('Tune  0'), findsOneWidget);
+    expect(saves, 2);
+    await press(find.byTooltip('Tune up'));
+    expect(fight.face(3), 5);
+    expect(find.text('Tune  1'), findsOneWidget);
+  });
+
   for (final size in [
     const Size(320, 568),
     const Size(390, 844),

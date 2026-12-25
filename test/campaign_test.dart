@@ -86,10 +86,8 @@ void main() {
           }
           if (plan.enemy == Enemy.collector && plan.turn == 2) {
             await press(find.byTooltip('Entrench'));
-            await button('Preview Entrench');
             await press(find.byTooltip('Undo power'));
             await press(find.byTooltip('Entrench'));
-            await button('Preview Entrench');
             expect(Campaign.restore(saved).fight!.powered, true);
           }
           await button('Attack');
@@ -162,6 +160,47 @@ void main() {
     expect(f.queue.first, 2);
     expect(f.available, false);
   });
+  test('Spare Parts moves as a pair and survives saving in hand', () {
+    final f = boss(Chassis.magpie, [6, 3, 4, 2, 1]);
+    f.load(0, Bay.cannon);
+    expect(f.activate(0), isTrue);
+    expect(f.load(2, Bay.cannon), isFalse);
+    expect(f.load(0, null), isTrue);
+    final g = Fight.restore(f.save());
+    expect(g.copy, 0);
+    expect(g.load(1, Bay.fist), isTrue);
+    expect(g.load(0, Bay.fist), isFalse);
+    expect(g.load(0, Bay.shield), isTrue);
+    expect(g.loaded(Bay.shield), [6, 6]);
+    g.undo();
+    expect(g.loaded(Bay.shield), [6]);
+  });
+
+  test(
+    'Synchronize uses the visible face for loading, saving and spending',
+    () {
+      final f = boss(Chassis.spark, [6, 2, 4, 2, 1]);
+      f.activate(0, 1);
+      expect(f.tune(1, 1), isFalse);
+      expect(f.load(1, Bay.cannon), isTrue);
+      final g = Fight.restore(f.save());
+      expect(g.loaded(Bay.cannon), [6]);
+      g.undo();
+      expect(g.face(1), 2);
+      expect(g.dice[1].bay, isNull);
+      final replacement = f.queue.first;
+      f.commit();
+      expect(f.face(1), replacement);
+      expect(f.spent, isTrue);
+      final h = boss(Chassis.spark, [2, 6, 4, 2, 1]);
+      h.activate(0, 1);
+      expect(h.load(1, Bay.cannon), isFalse);
+      expect(h.load(1, Bay.fist), isTrue);
+      h.undo();
+      expect(h.loaded(Bay.fist), [6]);
+    },
+  );
+
   test('carry expires and Entrench converts surplus', () {
     final f = boss(Chassis.anvil, [5, 3, 5, 6, 1])..turn = 2;
     f.load(0, Bay.shield);

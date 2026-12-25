@@ -165,12 +165,8 @@ class _BoardState extends State<Board> {
 
   void change(VoidCallback edit) {
     setState(() {
-      final preview = s.powered;
       note = '';
       edit();
-      if (preview && !s.powered && note.isEmpty) {
-        note = 'Power preview cancelled';
-      }
     });
     widget.config.save?.call(s.save());
   }
@@ -205,15 +201,9 @@ class _BoardState extends State<Board> {
   }
 
   void tune(int by) {
-    if (selected == null) {
-      say('Choose a die to tune.');
-      return;
-    }
-    change(() {
-      if (!s.tune(selected!, by)) {
-        note = s.tunes == 0 ? '0 left' : '1–6';
-      }
-    });
+    final i = selected;
+    if (i == null || !s.canTune(i, by)) return;
+    change(() => s.tune(i, by));
   }
 
   void choose(Finish f) {
@@ -475,7 +465,7 @@ class _BoardState extends State<Board> {
                 if (s.campaign)
                   (
                     Part.drive,
-                    '${s.unit.core} — ${s.unit.effect} Tap the gold core once per fight. Attack spends it. Editing dice cancels the preview.',
+                    '${s.unit.core} — ${s.unit.effect} Tap Power to use it. Undo removes it before Attack spends the charge. Moving dice keeps it active. Tuning or rerolling cancels it.',
                   ),
                 (
                   Part.strike,
@@ -855,7 +845,10 @@ class _BoardState extends State<Board> {
       onDragEnd: (_) {
         if (mounted) setState(() => dragging = null);
       },
-      feedback: Transform.scale(scale: 1.14, child: Cube(d.value, size, gold)),
+      feedback: Transform.scale(
+        scale: 1.14,
+        child: Cube(s.face(i), size, gold),
+      ),
       childWhenDragging: socket(size),
       child: tap(
         'Die ${i + 1}, ${s.face(i)}, ${d.bay == null ? 'in hand' : s.weaponName(d.bay!).toLowerCase()}${d.held ? ", held" : ""}${chosen ? ", selected" : ""}',
@@ -923,8 +916,13 @@ class _BoardState extends State<Board> {
           final hot = hover.isNotEmpty && can;
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () =>
-                selected == null ? say('Pick a die first') : put(selected!, b),
+            onTap: () {
+              if (selected == null) {
+                say('Pick a die first');
+              } else if (can) {
+                put(selected!, b);
+              }
+            },
             child: Container(
               decoration: BoxDecoration(
                 color: hot
@@ -1193,11 +1191,7 @@ class _BoardState extends State<Board> {
             child: SizedBox(
               width: 92,
               child: Center(
-                child: label(
-                  note.isNotEmpty ? note : 'Tune  ${s.tunes}',
-                  size: 16,
-                  color: cream,
-                ),
+                child: label('Tune  ${s.tunes}', size: 16, color: cream),
               ),
             ),
           ),

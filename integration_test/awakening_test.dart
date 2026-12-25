@@ -75,7 +75,6 @@ void main() {
     await checkLocation("hangar");
     expect(find.text('Tap the 6 to block 6 damage'), findsOneWidget);
     await press(find.byTooltip('Entrench'));
-    await press(find.text('Preview Entrench'));
     expect(campaign.fight!.powered, isTrue);
     await press(find.byTooltip('Undo power'));
     expect(campaign.fight!.available, isTrue);

@@ -53,6 +53,15 @@ void main() {
     },
   );
   for (final unit in Chassis.values) {
+    test('${unit.title} pauses hints while its power is active', () {
+      final fight = Fight(unit: unit, enemy: Enemy.needle, seed: 7);
+      fight.load(0, Bay.fist);
+      expect(fight.activate(0, 1), isTrue);
+      expect(Lesson.forBoard(fight), isNull);
+      fight.undo();
+      expect(Lesson.forBoard(fight), isNotNull);
+    });
+
     test(
       '${unit.title} follows the gold hints to a two-turn, zero-loss win',
       () {

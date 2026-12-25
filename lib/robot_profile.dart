@@ -15,7 +15,7 @@ void showRobotProfile(
   final charge = fight?.spent == true
       ? 'Spent'
       : fight?.powered == true
-      ? 'Preview'
+      ? 'Active'
       : '1 per fight';
 
   Widget detail(String text, {Color color = mist}) => Text(

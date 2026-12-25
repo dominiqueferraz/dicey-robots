@@ -94,8 +94,13 @@ void main() {
       }
       await tester.tap(core);
       await tester.pumpAndSettle();
-      expect(find.text(unit.effect), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
+      if (unit == Chassis.anvil) {
+        expect(f.entrenched, isTrue);
+        await tester.tap(find.byTooltip('Undo power'));
+      } else {
+        expect(find.text(unit.core), findsOneWidget);
+        await tester.tap(find.byTooltip('Close').last);
+      }
       await tester.pumpAndSettle();
       await tester.tap(
         find.byWidgetPredicate((w) => w is Draggable<int> && w.data == 0),

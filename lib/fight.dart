@@ -193,7 +193,7 @@ class Fight {
 
   bool get canChain => campaign && unit == Chassis.spark;
   bool get resonance => canChain && loaded().toSet().length < loaded().length;
-  bool activate(int from, [int? to]) {
+  bool canActivate(int from, [int? to]) {
     if (!available || powered || from < 0 || from >= 5) return false;
     final bay = dice[from].bay;
     if (unit == Chassis.magpie && (bay == null || slots(bay).length != 1)) {
@@ -207,6 +207,13 @@ class Fight {
           !legal(dice[to].bay, dice[from].value)) {
         return false;
       }
+    }
+    return true;
+  }
+
+  bool activate(int from, [int? to]) {
+    if (!canActivate(from, to)) return false;
+    if (unit == Chassis.spark) {
       target = to;
     }
     source = from;
@@ -214,6 +221,11 @@ class Fight {
   }
 
   void undo() {
+    // A copied face may have opened a socket the original face cannot use.
+    final i = target;
+    if (i != null && !legal(dice[i].bay, dice[i].value)) {
+      dice[i].bay = null;
+    }
     source = target = null;
   }
 
@@ -315,7 +327,6 @@ class Fight {
   bool toggleHeld(int index) {
     final die = dice[index];
     if (over || rerolls == 0 || die.bay != null) return false;
-    undo();
     die.held = !die.held;
     return true;
   }
@@ -340,18 +351,23 @@ class Fight {
       extraTunes +
       (campaign && unit == Chassis.magpie ? 3 : 2) -
       dice.fold<int>(0, (n, d) => n + (d.value - d.base).abs());
-  bool tune(int i, int delta) {
+  bool canTune(int i, int delta) {
     final d = dice[i], v = d.value + delta;
-    if (over ||
-        delta.abs() != 1 ||
-        v < 1 ||
-        v > 6 ||
-        !legal(d.bay, v) ||
-        (v - d.base).abs() > (d.value - d.base).abs() + tunes) {
+    if (i == target && (face(i) + delta < 1 || face(i) + delta > 6)) {
       return false;
     }
+    return !over &&
+        delta.abs() == 1 &&
+        v >= 1 &&
+        v <= 6 &&
+        legal(d.bay, v) &&
+        (v - d.base).abs() <= (d.value - d.base).abs() + tunes;
+  }
+
+  bool tune(int i, int delta) {
+    if (!canTune(i, delta)) return false;
     undo();
-    d.value = v;
+    dice[i].value += delta;
     return true;
   }
 
@@ -359,8 +375,10 @@ class Fight {
       dice.asMap().keys.where((i) => dice[i].bay == bay);
   String? issue(int i, Bay bay) {
     if (dice[i].bay == bay) return 'Already loaded here.';
-    if (slots(bay).length == 2) return 'Full. Tap a loaded die to remove it.';
-    if (!legal(bay, dice[i].value)) {
+    if (loaded(bay).length + (copy == i ? 2 : 1) > 2) {
+      return 'Full. Tap a loaded die to remove it.';
+    }
+    if (!legal(bay, face(i))) {
       if (bay != Bay.cannon) return 'Needs 1–3. Tune down or switch parts.';
       if (kit == Kit.light) return 'Light cannon needs 3–6.';
       return '${weaponName(bay)} needs 4–6. Tune up or switch weapons.';
@@ -370,7 +388,6 @@ class Fight {
 
   bool load(int i, Bay? bay) {
     if (over || bay != null && issue(i, bay) != null) return false;
-    undo();
     dice[i].held = false;
     dice[i].bay = bay;
     return true;
@@ -525,7 +542,7 @@ class Fight {
         ? min(4, excess)
         : 0;
     spent = spent || powered;
-    undo();
+    source = target = null;
     hp += r.repair - r.take;
     foe -= r.deal;
     reserved.clear();
@@ -609,9 +626,16 @@ class Fight {
       if (data['choice'] != null) {
         s.choice = Finish.values.byName(data['choice']);
       }
-      if (data['source'] != null &&
-          !s.activate(data['source'], data['target'])) {
-        return Fight();
+      final int? from = data['source'];
+      if (from != null) {
+        // A Spare Parts pair can be between sockets when saved.
+        if (s.unit == Chassis.magpie &&
+            s.available &&
+            s.dice[from].bay == null) {
+          s.source = from;
+        } else if (!s.activate(from, data['target'])) {
+          return Fight();
+        }
       }
       if (s.dice.length == 5 &&
           s.rerolls >= 0 &&
@@ -628,7 +652,7 @@ class Fight {
             for (final d in s.dice) ...[d.value, d.base],
           ].every((v) => v >= 1 && v <= 6) &&
           Bay.values.every((b) => s.slots(b).length <= 2) &&
-          s.dice.every((d) => s.legal(d.bay, d.value))) {
+          s.dice.asMap().keys.every((i) => s.legal(s.dice[i].bay, s.face(i)))) {
         return s;
       }
     } catch (_) {
