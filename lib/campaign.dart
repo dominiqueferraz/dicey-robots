@@ -9,6 +9,7 @@ enum StepId {
   archive,
   signal,
   hangar,
+  wake,
   breach,
   fight,
   route,
@@ -71,7 +72,7 @@ class Campaign {
   int seed = 7;
   void select(Chassis choice) {
     unit = choice;
-    step = StepId.breach;
+    step = StepId.wake;
     salvage = null;
     fitted = Kit.standard;
     fight = null;

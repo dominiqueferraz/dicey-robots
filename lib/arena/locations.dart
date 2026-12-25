@@ -137,9 +137,10 @@ extension _Locations on Yard {
         ..lineTo(v.x + i * v.s * 1.38, height);
     }
     c.drawPath(seams, stroke(const Color(0xff192e30), 1.4));
-    for (final m in robots.where((m) => m.rear)) {
+    platform(c, v.y, v.s);
+    for (final m in robots) {
       c.save();
-      c.translate(v.x, rear);
+      c.translate(v.x, v.y - .93 * v.s * m.depth);
       c.scale(v.s);
       c.drawOval(
         Rect.fromCenter(center: Offset(m.x, 0), width: 1.94, height: .254),
@@ -148,17 +149,6 @@ extension _Locations on Yard {
       m.draw(c, inverse);
       c.restore();
     }
-    c.drawRect(
-      Rect.fromLTWH(0, 0, width, height),
-      Paint()
-        ..shader = Gradient.linear(
-          Offset.zero,
-          Offset(0, height),
-          const [Color(0x5c78918c), Color(0x8593aaa2), Color(0x0093aaa2)],
-          [0, rear / height, 1],
-        ),
-    );
-    platform(c, v.y, v.s);
   }
 
   void deck(Canvas c, View v) {
@@ -228,24 +218,6 @@ extension _Locations on Yard {
       ),
       stroke(color, w),
     );
-    void bird(double x, double y, double s) {
-      c.save();
-      c.translate(x, -y);
-      c.scale(s);
-      c.rotate(-.25);
-      c.drawOval(
-        const Rect.fromLTWH(-.16, -.105, .32, .21),
-        Paint()..color = inkColor,
-      );
-      c.rotate(.25);
-      c.drawCircle(const Offset(.12, -.09), .082, Paint()..color = inkColor);
-      rect(.19, .07, .073, .027, const Color(0xffffba44));
-      rect(.14, .102, .02, .02, const Color(0xfffffbd9));
-      c.rotate(.42);
-      rect(-.3, -.03, .25, .056, inkColor);
-      c.restore();
-    }
-
     if (['lake', 'orbit', 'archive', 'city'].contains(stage)) {
       final y = top * .61;
       if (stage == 'orbit' || stage == 'archive') {
@@ -274,49 +246,24 @@ extension _Locations on Yard {
       for (var i = 0; i < 3; i++) {
         ring(-2.05, 2.78 + i * .2, .055, const Color(0xffbc8268), .06);
       }
-      bird(-2.05, 3.44, 1);
-    } else if (['signal', 'nest', 'override'].contains(stage)) {
-      final lift = stage == 'override' ? min(t, 1.0) * .56 : 0.0;
-      for (var i = 0; i < top / .64; i++) {
-        rect(-1.2, 1.55 + i * .64 + lift, 4.3, .638, const Color(0xff354e51));
-        rect(-1.2, 2.16 + i * .64 + lift, 4.3, .016, const Color(0xff879281));
-      }
-      final number = TextPainter(
-        text: const TextSpan(
-          text: '03',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 55,
-            color: Color(0xfff7c489),
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      c.save();
-      c.translate(.18, -2.63 - lift);
-      c.scale(.02);
-      number.paint(
-        c,
-        Offset(
-          0,
-          -number.computeDistanceToActualBaseline(TextBaseline.alphabetic),
-        ),
-      );
-      c.restore();
-      number.dispose();
-      rect(-1.2, 1.45 + lift, 4.3, .1, const Color(0xffffad58));
-      rect(-1.2, .89, 4.3, .16, inkColor);
-      for (var i = 0; i < 8; i++) {
-        rect(
-          .62 + i * .043,
-          1.03 + i * .025,
-          .64,
-          .046,
-          i.isOdd ? inkColor : const Color(0xff985742),
+      if (stage == 'lake') {
+        c.drawPath(
+          Path()
+            ..moveTo(-1.66, -3.72)
+            ..cubicTo(-1.45, -3.45, -1.65, -2.95, -1.9, -3.06),
+          stroke(const Color(0xffff9948), .033),
+        );
+        c.drawCircle(
+          const Offset(-2.05, -3.18),
+          .07,
+          Paint()..color = const Color(0xffff6642),
         );
       }
-      final flight = stage == 'override' ? min(2.0, t) : 0.0;
-      bird(1.07 + flight, 1.29 + flight * .32, .85);
+      c.save();
+      c.translate(-2.05, -3.34);
+      c.scale(.0048);
+      _blackbird(c);
+      c.restore();
     } else if (stage == 'lens') {
       for (var i = 0; i < 3; i++) {
         ring(

@@ -23,6 +23,29 @@ class ArenaGame extends Game {
   bool _layoutPending = true;
   double elapsed = 0;
 
+  static const _bays = ['magpie', 'anvil', 'spark'];
+  static const _turn = .46;
+  double _position = 0, _from = 0, _to = 0;
+  bool _inHangar = false;
+
+  // One bay is a third of a revolution. Retarget from the visible angle.
+  void _arrange(double position) {
+    _position = position;
+    for (final m in yard.robots) {
+      final angle = (_bays.indexOf(m.profile!) - position) * 2 * pi / 3;
+      final depth = (1 - cos(angle)) / 1.5;
+      final front = m.profile == 'anvil' ? 1.03 : 1.1;
+      m.depth = depth;
+      m.rear = m != me;
+      m.scale = front + (.82 - front) * depth;
+      // The rear stops (±120°) are the widest points of the projected arc.
+      m.x = 2.46 * sqrt(.75) * sin(angle) / (1 + .5 * cos(angle));
+      if (m.profile == 'anvil') m.x -= .16 * (1 - depth);
+    }
+    yard.robots.sort((a, b) => b.depth.compareTo(a.depth));
+    _layoutPending = true;
+  }
+
   @override
   Future<void> onLoad() async {
     await Future.wait([
@@ -46,7 +69,17 @@ class ArenaGame extends Game {
   void display(Map<String, dynamic> state, bool reset, bool reduced) {
     final String? stage = state['stage'], enemy = state['enemy'];
     final String unit = state['unit'];
+    if (reset && stage == 'hangar' && _inHangar && !reduced) {
+      me = yard.robots.firstWhere((m) => m.profile == unit);
+      _from = _position;
+      _to = _from + ((_bays.indexOf(unit) - _from + 1.5) % 3 - 1.5);
+      elapsed = 0;
+      yard.reduced = false;
+      _arrange(_from);
+      return;
+    }
     if (reset) {
+      _inHangar = stage == 'hangar';
       me = Robot(
         unit,
         kit: state['kit'],
@@ -63,6 +96,7 @@ class ArenaGame extends Game {
           }[enemy] ??
           const {
             'hangar': 'hangar',
+            'wake': 'hangar',
             'gantry': 'gantry',
             'signal': 'shutter',
             'nest': 'shutter',
@@ -80,22 +114,14 @@ class ArenaGame extends Game {
         robots.addAll([foe, me]);
         if (stage == null) battle = Battle(yard, me, foe, onHealth);
       } else if (stage == 'hangar') {
-        for (final other in [
-          'magpie',
-          'anvil',
-          'spark',
-        ].where((name) => name != unit)) {
-          final left = robots.isEmpty;
-          robots.add(
-            Robot(other, profile: other)
-              ..rear = true
-              ..scale = .82
-              ..x = left ? -2.57 : 2.57
-              ..dir = left ? 1 : -1,
-          );
+        for (final name in _bays) {
+          final robot = name == unit ? me : Robot(name, profile: name);
+          robot.dir = name == 'spark' ? -1 : 1;
+          robots.add(robot);
         }
-        me.scale = unit == 'anvil' ? 1.03 : 1.1;
-        if (unit == 'anvil') me.x = -.16;
+        _from = _to = _bays.indexOf(unit).toDouble();
+        _arrange(_to);
+      } else if (stage == 'wake') {
         robots.add(me);
       } else if (stage == 'override') {
         me.x = -1.83;
@@ -144,6 +170,17 @@ class ArenaGame extends Game {
         m.t += dt;
       }
       if (yard.stage == 'hangar') {
+        if (_position != _to) {
+          final t = min(1.0, elapsed / _turn);
+          _arrange(t == 1 ? _to : _from + (_to - _from) * t * t * (3 - 2 * t));
+        }
+        for (final m in yard.robots) {
+          if (m == me) continue;
+          for (final key in ['armRx', 'crouch', 'bend', 'headX', 'shield']) {
+            m.p[key] =
+                m.rest[key]! + (m.p[key]! - m.rest[key]!) * exp(-12 * dt);
+          }
+        }
         final k = sin(min(1.0, elapsed / 1.25) * pi);
         switch (me.profile) {
           case 'spark':

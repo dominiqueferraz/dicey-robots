@@ -787,7 +787,7 @@ class _BoardState extends State<Board> {
             : tap(
                 status.isEmpty ? summary : '$summary $status',
                 () => setState(() => showPlan = !showPlan),
-                contents,
+                hint(lesson?.forecast == true, contents, below: true),
               ),
       ),
     );
@@ -818,6 +818,12 @@ class _BoardState extends State<Board> {
         ],
       ),
     );
+  }
+
+  Widget hint(bool active, Widget child, {bool below = false}) {
+    final current = lesson;
+    if (!active || current == null || dragging != null) return child;
+    return _LessonBubble(current.tip, below, child);
   }
 
   Widget die(int i, double size) {
@@ -869,36 +875,39 @@ class _BoardState extends State<Board> {
         child: Cube(s.face(i), size, gold),
       ),
       childWhenDragging: socket(size),
-      child: tap(
-        'Die ${i + 1}, ${s.face(i)}, ${d.bay == null ? 'in hand' : s.weaponName(d.bay!).toLowerCase()}${d.held ? ", held" : ""}${chosen ? ", selected" : ""}',
-        () {
-          if (d.bay != null) {
-            put(i, null);
-          } else {
-            setState(() {
-              note = '';
-              selected = chosen ? null : i;
-            });
-          }
-        },
-        rolled.contains(d) &&
-                d.bay == null &&
-                !MediaQuery.disableAnimationsOf(context)
-            ? TweenAnimationBuilder<double>(
-                key: ObjectKey(d),
-                duration: Duration(milliseconds: 260 + i * 35),
-                tween: Tween(begin: 0, end: 1),
-                curve: Curves.easeOutCubic,
-                child: face(),
-                builder: (_, t, child) => Transform.rotate(
-                  angle: (1 - t) * 1.55,
-                  child: Transform.scale(
-                    scale: 1 - .35 * (1 - t),
-                    child: child,
+      child: hint(
+        lesson?.die == i && (selected == null || lesson?.bay == null),
+        tap(
+          'Die ${i + 1}, ${s.face(i)}, ${d.bay == null ? 'in hand' : s.weaponName(d.bay!).toLowerCase()}${d.held ? ", held" : ""}${chosen ? ", selected" : ""}',
+          () {
+            if (d.bay != null) {
+              put(i, null);
+            } else {
+              setState(() {
+                note = '';
+                selected = chosen ? null : i;
+              });
+            }
+          },
+          rolled.contains(d) &&
+                  d.bay == null &&
+                  !MediaQuery.disableAnimationsOf(context)
+              ? TweenAnimationBuilder<double>(
+                  key: ObjectKey(d),
+                  duration: Duration(milliseconds: 260 + i * 35),
+                  tween: Tween(begin: 0, end: 1),
+                  curve: Curves.easeOutCubic,
+                  child: face(),
+                  builder: (_, t, child) => Transform.rotate(
+                    angle: (1 - t) * 1.55,
+                    child: Transform.scale(
+                      scale: 1 - .35 * (1 - t),
+                      child: child,
+                    ),
                   ),
-                ),
-              )
-            : face(),
+                )
+              : face(),
+        ),
       ),
     );
   }
@@ -928,109 +937,114 @@ class _BoardState extends State<Board> {
       Bay.shield => phosphor,
     };
     return Expanded(
-      child: DragTarget<int>(
-        key: ValueKey(b),
-        onAcceptWithDetails: (data) => put(data.data, b),
-        builder: (context, hover, _) {
-          final hot = hover.isNotEmpty && can;
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              if (selected == null) {
-                say('Pick a die first');
-              } else if (can) {
-                put(selected!, b);
-              }
-            },
-            child: Container(
-              decoration: BoxDecoration(
-                color: hot
-                    ? const Color(0x3346d4fa)
-                    : lesson?.bay == b
-                    ? const Color(0x28ffba57)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              foregroundDecoration: lesson?.bay == b
-                  ? BoxDecoration(
-                      border: Border.all(color: gold, width: 2),
-                      borderRadius: BorderRadius.circular(8),
-                    )
-                  : null,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Semantics(
-                    button: true,
-                    label: 'Load $detail',
-                    excludeSemantics: true,
-                    child: SizedBox(
-                      height: tight
-                          ? 19
-                          : size < 38
-                          ? 29
-                          : 34,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          MechIcon(
-                            switch (b) {
-                              Bay.fist => Part.fist,
-                              Bay.shield => Part.shield,
-                              Bay.cannon => Part.cannon,
-                            },
-                            size: tight
-                                ? 16
-                                : size < 38
-                                ? 19
-                                : 23,
-                            tint: accent,
-                          ),
-                          const SizedBox(width: 3),
-                          Flexible(child: label(title, size: 17)),
-                          if (total > 0 || requirement.isNotEmpty)
-                            label(
-                              total > 0 ? '  $total' : ' $requirement',
-                              size: 16,
-                              color: accent,
+      child: hint(
+        selected != null && lesson?.bay == b,
+        DragTarget<int>(
+          key: ValueKey(b),
+          onAcceptWithDetails: (data) => put(data.data, b),
+          builder: (context, hover, _) {
+            final hot = hover.isNotEmpty && can;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                if (selected == null) {
+                  say('Pick a die first');
+                } else if (can) {
+                  put(selected!, b);
+                }
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                  color: hot
+                      ? const Color(0x3346d4fa)
+                      : lesson?.bay == b
+                      ? const Color(0x28ffba57)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                foregroundDecoration: lesson?.bay == b
+                    ? BoxDecoration(
+                        border: Border.all(color: gold, width: 2),
+                        borderRadius: BorderRadius.circular(8),
+                      )
+                    : null,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: 'Load $detail',
+                      excludeSemantics: true,
+                      child: SizedBox(
+                        height: tight
+                            ? 19
+                            : size < 38
+                            ? 29
+                            : 34,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            MechIcon(
+                              switch (b) {
+                                Bay.fist => Part.fist,
+                                Bay.shield => Part.shield,
+                                Bay.cannon => Part.cannon,
+                              },
+                              size: tight
+                                  ? 16
+                                  : size < 38
+                                  ? 19
+                                  : 23,
+                              tint: accent,
                             ),
-                        ],
+                            const SizedBox(width: 3),
+                            Flexible(child: label(title, size: 17)),
+                            if (total > 0 || requirement.isNotEmpty)
+                              label(
+                                total > 0 ? '  $total' : ' $requirement',
+                                size: 16,
+                                color: accent,
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (final right in [false, true])
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Builder(
-                            builder: (_) {
-                              final index = slots
-                                  .where((k) => rightSlot.contains(k) == right)
-                                  .firstOrNull;
-                              if (index != null) return die(index, size);
-                              if (s.copy != null && slots.contains(s.copy)) {
-                                return Opacity(
-                                  opacity: .65,
-                                  child: Cube(s.face(s.copy!), size, cyan),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (final right in [false, true])
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Builder(
+                              builder: (_) {
+                                final index = slots
+                                    .where(
+                                      (k) => rightSlot.contains(k) == right,
+                                    )
+                                    .firstOrNull;
+                                if (index != null) return die(index, size);
+                                if (s.copy != null && slots.contains(s.copy)) {
+                                  return Opacity(
+                                    opacity: .65,
+                                    child: Cube(s.face(s.copy!), size, cyan),
+                                  );
+                                }
+                                return CustomPaint(
+                                  size: Size.square(size),
+                                  painter: Receptacle(can ? gold : bezel),
                                 );
-                              }
-                              return CustomPaint(
-                                size: Size.square(size),
-                                painter: Receptacle(can ? gold : bezel),
-                              );
-                            },
+                              },
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
-                  SizedBox(height: tight ? 2 : 7),
-                ],
+                      ],
+                    ),
+                    SizedBox(height: tight ? 2 : 7),
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -1214,7 +1228,7 @@ class _BoardState extends State<Board> {
               ),
             ),
           ),
-          adjust(1),
+          hint(lesson?.tune == true, adjust(1)),
         ],
       ),
     );
@@ -1223,53 +1237,55 @@ class _BoardState extends State<Board> {
   Widget actions(bool loaded, bool compact) {
     final preview = s.preview;
     final enabled = s.canReroll && !busy && dragging == null;
-    Widget button(Color color, String title, {bool reroll = false}) =>
-        CustomPaint(
-          painter: Trigger(color, mirrored: !reroll),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 9),
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 26,
-                      child: reroll
-                          ? const Icon(
-                              Icons.refresh_rounded,
-                              size: 21,
-                              color: phosphor,
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: 4),
-                    label(
-                      title,
-                      size: compact ? 21 : 23,
-                      big: true,
-                      color: reroll ? cream : ink,
-                    ),
-                    const SizedBox(width: 4),
-                    SizedBox(
-                      width: 26,
-                      child: reroll
-                          ? label('×${s.rerolls}', size: 16, color: phosphor)
-                          : busy
-                          ? null
-                          : const Icon(
-                              Icons.chevron_right_rounded,
-                              size: 23,
-                              color: ink,
-                            ),
-                    ),
-                  ],
-                ),
+    Widget button(Color color, String title, {bool reroll = false}) => hint(
+      reroll ? lesson?.reroll == true : lesson?.attack == true,
+      CustomPaint(
+        painter: Trigger(color, mirrored: !reroll),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 26,
+                    child: reroll
+                        ? const Icon(
+                            Icons.refresh_rounded,
+                            size: 21,
+                            color: phosphor,
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: 4),
+                  label(
+                    title,
+                    size: compact ? 21 : 23,
+                    big: true,
+                    color: reroll ? cream : ink,
+                  ),
+                  const SizedBox(width: 4),
+                  SizedBox(
+                    width: 26,
+                    child: reroll
+                        ? label('×${s.rerolls}', size: 16, color: phosphor)
+                        : busy
+                        ? null
+                        : const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 23,
+                            color: ink,
+                          ),
+                  ),
+                ],
               ),
             ),
           ),
-        );
+        ),
+      ),
+    );
     return SizedBox(
       height: compact ? 48 : 52,
       child: Row(
@@ -1610,14 +1626,14 @@ class _BoardState extends State<Board> {
                     ),
                   ),
                   SizedBox(height: short ? 5 : 6),
-                  if (lesson != null || note.isNotEmpty && !editing)
+                  if (note.isNotEmpty && !editing)
                     Row(
                       children: [
                         Expanded(
                           child: Semantics(
                             liveRegion: true,
                             child: label(
-                              note.isNotEmpty && !editing ? note : lesson!.tip,
+                              note,
                               color: gold,
                               size: short ? 12 : 15,
                             ),
@@ -2045,4 +2061,77 @@ class Cube extends StatelessWidget {
       ),
     ),
   );
+}
+
+class _LessonBubble extends StatefulWidget {
+  const _LessonBubble(this.tip, this.below, this.child);
+  final String tip;
+  final bool below;
+  final Widget child;
+  @override
+  State<_LessonBubble> createState() => _LessonBubbleState();
+}
+
+class _LessonBubbleState extends State<_LessonBubble> {
+  final controller = OverlayPortalController()..show();
+  @override
+  Widget build(BuildContext context) {
+    return OverlayPortal.overlayChildLayoutBuilder(
+      controller: controller,
+      overlayChildBuilder: (context, info) {
+        final target = MatrixUtils.transformRect(
+          info.childPaintTransform,
+          Offset.zero & info.childSize,
+        );
+        final screen = info.overlaySize;
+        final safe = MediaQuery.viewPaddingOf(context);
+        // On a short landscape deck the weapons can sit against the header.
+        final below = widget.below || target.top - safe.top < 96;
+        final width = min(248.0, screen.width - safe.horizontal - 16);
+        final left = (target.center.dx - width / 2).clamp(
+          safe.left + 8,
+          screen.width - safe.right - 8 - width,
+        );
+        return Positioned(
+          left: left,
+          width: width,
+          top: below ? target.bottom + 3 : null,
+          bottom: below ? null : screen.height - target.top + 4,
+          child: IgnorePointer(
+            child: Semantics(
+              liveRegion: true,
+              child: CustomPaint(
+                key: const ValueKey('lesson-bubble'),
+                painter: Speech(
+                  target.center.dx - left,
+                  gold,
+                  solid: true,
+                  up: below,
+                ),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    below ? 19 : 9,
+                    12,
+                    below ? 9 : 19,
+                  ),
+                  child: Text(
+                    widget.tip,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      height: 1.12,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
 }

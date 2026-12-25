@@ -48,7 +48,15 @@ void main() {
     for (final sheet in ['interiors.jpg', 'exteriors.jpg']) {
       expect(opening.game.images.fromCache(sheet).width, greaterThan(0));
     }
-    await press(find.text('Skip to hangar'));
+    expect(find.text('Skip to hangar'), findsNothing);
+    for (final action in [
+      'Investigate signal',
+      'Open final record',
+      'Reactivate defence',
+      'Open hangar',
+    ]) {
+      await press(find.text(action));
+    }
     await press(find.text('Anvil'));
     await tester.pump(const Duration(milliseconds: 350));
     final preview = await waitReady();
@@ -70,6 +78,7 @@ void main() {
     expect(find.text(Chassis.anvil.trait), findsNWidgets(2));
     await press(find.byTooltip('Close'));
     await press(find.text('Wake Anvil'));
+    await press(find.text('Scan the roof'));
     await press(find.text('Protect the hangar'));
     final arena = await waitReady();
     await checkLocation("hangar");

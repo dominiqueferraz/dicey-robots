@@ -42,6 +42,38 @@ class _RepeatableChapter extends Campaign {
 
 void main() {
   testWidgets(
+    'changing units keeps the hangar fixed and saves the wake scene',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final campaign = Campaign()..step = StepId.hangar;
+      String? saved;
+      for (final size in [const Size(320, 568), const Size(390, 844)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpWidget(
+          ChapterApp(
+            state: campaign,
+            save: (data) => saved = data,
+            animate: false,
+          ),
+        );
+        final tabs = tester.getRect(find.text('Anvil'));
+        final wake = tester.getCenter(find.text('Wake ${campaign.unit.title}'));
+        for (final unit in Chassis.values) {
+          await tester.tap(find.text(unit.title));
+          await tester.pumpAndSettle();
+          expect(tester.getRect(find.text('Anvil')), tabs);
+          expect(tester.getCenter(find.text('Wake ${unit.title}')), wake);
+        }
+      }
+      await tester.tap(find.text('Wake Spark'));
+      await tester.pumpAndSettle();
+      expect(Campaign.restore(saved).step, StepId.wake);
+      expect(find.textContaining(Chassis.spark.memory), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'complete the expedition through the board and return to the hangar',
     (t) async {
       t.view.devicePixelRatio = 1;
@@ -103,6 +135,7 @@ void main() {
         'Open hangar',
         'Anvil',
         'Wake Anvil',
+        'Scan the roof',
         'Protect the hangar',
       ]) {
         await button(name);

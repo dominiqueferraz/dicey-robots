@@ -26,7 +26,15 @@ void main() {
 
     expect(find.text('CONTINUE'), findsNothing);
     await press(find.text('NEW GAME'));
-    await press(find.text('Skip to hangar'));
+    expect(find.text('Skip to hangar'), findsNothing);
+    for (final action in [
+      'Investigate signal',
+      'Open final record',
+      'Reactivate defence',
+      'Open hangar',
+    ]) {
+      await press(find.text(action));
+    }
     await press(find.text('Spark'));
     await home();
     final data = prefs.getString('awakening.v1');

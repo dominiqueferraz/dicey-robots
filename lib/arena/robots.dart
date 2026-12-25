@@ -162,6 +162,7 @@ class Robot {
   final dice = <String, List<Charge>>{};
   FlyingDie? big;
   bool broken = false, rear = false;
+  double depth = 0;
   double x = 0, dir = 1, t = 0, scale = 1;
   final spots = <String, Point2>{};
   final p = <String, double>{};

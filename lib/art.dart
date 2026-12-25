@@ -10,11 +10,17 @@ const field = Color(0xff192e31);
 
 /// The bubble's tail points at its speaker, outside the text bounds.
 class Speech extends CustomPainter {
-  const Speech(this.tail, this.fill);
+  const Speech(this.tail, this.fill, {this.solid = false, this.up = false});
+  final bool solid, up;
   final double tail;
   final Color fill;
   @override
   void paint(Canvas canvas, Size size) {
+    canvas.save();
+    if (up) {
+      canvas.translate(0, size.height);
+      canvas.scale(1, -1);
+    }
     final w = size.width, h = size.height - 10;
     final x = tail.clamp(21.0, w - 21);
     final tip = Path()
@@ -40,7 +46,10 @@ class Speech extends CustomPainter {
     canvas.drawPath(bubble, Paint()..color = line);
     canvas.save();
     canvas.clipPath(bubble);
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, 32), Paint()..color = fill);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, solid ? size.height : 32),
+      Paint()..color = fill,
+    );
     canvas.restore();
     canvas.drawPath(
       bubble,
@@ -50,10 +59,15 @@ class Speech extends CustomPainter {
         ..strokeJoin = StrokeJoin.round
         ..color = line,
     );
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(Speech old) => old.tail != tail || old.fill != fill;
+  bool shouldRepaint(Speech old) =>
+      old.tail != tail ||
+      old.fill != fill ||
+      old.solid != solid ||
+      old.up != up;
 }
 
 /// Chamfered plates use a narrow rim light and a recessed lower edge.

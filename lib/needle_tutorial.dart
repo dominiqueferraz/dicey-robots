@@ -7,13 +7,15 @@ class Lesson {
     this.tip, {
     this.die,
     this.bay,
+    this.tune = false,
+    this.reroll = false,
     this.attack = false,
     this.forecast = false,
   });
   final String tip;
   final int? die;
   final Bay? bay;
-  final bool attack, forecast;
+  final bool attack, forecast, tune, reroll;
 
   static Lesson? forBoard(Fight fight, {int? selected, bool expanded = false}) {
     if (fight.enemy != Enemy.needle || fight.over || fight.powered) return null;
@@ -94,7 +96,7 @@ class Lesson {
         move.hit == 0 &&
         fight.tunes > 0 &&
         fight.slots(Bay.cannon).length < 2) {
-      return Lesson('Tap + to tune 3 into a $gun 4');
+      return Lesson('Tap + to tune 3 into a $gun 4', tune: true);
     }
     if (fits(i, Bay.cannon)) {
       return Lesson(
@@ -135,7 +137,10 @@ class Lesson {
       }
     }
     if (selected != null && free.length > 1) {
-      return const Lesson('Pick another die or tap a loaded die to undo');
+      return Lesson(
+        'Pick another die or tap a loaded die to undo',
+        die: free.firstWhere((i) => i != selected),
+      );
     }
     if (r.deal > 0) {
       return const Lesson('Attack now. Unused dice carry over.', attack: true);
@@ -144,6 +149,8 @@ class Lesson {
       fight.canReroll
           ? 'Reroll free dice for a 4, 5 or 6'
           : 'Tap a loaded die to move it',
+      reroll: fight.canReroll,
+      die: fight.canReroll ? null : dice.indexWhere((d) => d.bay != null),
     );
   }
 }

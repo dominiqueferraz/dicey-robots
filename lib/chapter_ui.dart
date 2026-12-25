@@ -195,14 +195,6 @@ class _ChapterState extends State<_Chapter> {
             ],
           ),
         ),
-        if (opening)
-          SizedBox(
-            width: 113,
-            child: TextButton(
-              onPressed: () => go(StepId.hangar),
-              child: label('Skip to hangar', size: 13),
-            ),
-          ),
         IconButton(
           tooltip: 'Chapter menu',
           onPressed: menu,
@@ -461,28 +453,28 @@ class _ChapterState extends State<_Chapter> {
       case StepId.lake:
         return story(
           'DICEY ROBOTS',
-          'Centuries of silence. Then a signal.',
+          'A blackbird tugs copper wire from a traffic light. Below it, fish swim along the old highway. For the first time in centuries, the light blinks.',
           'Investigate signal',
           () => go(StepId.orbit),
         );
       case StepId.orbit:
         return story(
           'SIGNATURE MATCH',
-          'The invaders are back.',
+          'High above the reservoir, black arcs lock into a ring. The defence network beneath the lake has seen that shape once before.',
           'Open final record',
           () => go(StepId.archive),
         );
       case StepId.archive:
         return story(
           'FIRST INVASION',
-          'Final record   /   Humanity extinct',
+          'The last evacuation train never left the station. The rings vanished. The network filed its final report. “Humanity extinct.”',
           'Reactivate defence',
           () => go(StepId.signal),
         );
       case StepId.signal:
         return story(
-          'COMMAND OFFLINE',
-          '3 units, 0 pilots. Autonomous mode.',
+          'NO PILOTS',
+          'The blackbird tucks the wire into its nest on the sill, right where Shutter 03 comes down. Inside, three robots call for pilots. No one answers. They switch to autonomous mode.',
           'Open hangar',
           () => go(StepId.hangar),
         );
@@ -495,35 +487,62 @@ class _ChapterState extends State<_Chapter> {
             (item) => item.title,
             (item) => edit(() => c.unit = item),
           ),
-          module(
-            switch (u) {
-              Chassis.magpie => Part.gear,
-              Chassis.anvil => Part.guard,
-              Chassis.spark => Part.die,
-            },
-            effect(Kit.standard),
-            switch (u) {
-              Chassis.magpie => 'First tune free',
-              Chassis.anvil => u.trait,
-              Chassis.spark => 'Stack combos. Pair +2 damage',
-            },
-            onTap: () => showRobotProfile(context, u, deck: c.deck),
+          // Size both rows to their tallest variant at the current text scale.
+          IndexedStack(
+            index: u.index,
+            children: [
+              for (final u in Chassis.values)
+                module(
+                  switch (u) {
+                    Chassis.magpie => Part.gear,
+                    Chassis.anvil => Part.guard,
+                    Chassis.spark => Part.die,
+                  },
+                  Bay.values.map(u.partName).join('  /  '),
+                  switch (u) {
+                    Chassis.magpie => 'First tune free',
+                    Chassis.anvil => u.trait,
+                    Chassis.spark => 'Stack combos. Pair +2 damage',
+                  },
+                  onTap: () => showRobotProfile(context, u, deck: c.deck),
+                ),
+            ],
           ),
-          module(Part.drive, u.core, switch (u) {
-            Chassis.magpie => 'Copy a die into its free socket',
-            Chassis.anvil => 'Double block. Excess hits back.',
-            Chassis.spark => 'Match two dice',
-          }, accent: gold),
+          IndexedStack(
+            index: u.index,
+            children: [
+              for (final u in Chassis.values)
+                module(Part.drive, u.core, switch (u) {
+                  Chassis.magpie => 'Copy a die into its free socket',
+                  Chassis.anvil => 'Double block. Excess hits back.',
+                  Chassis.spark => 'Match two dice',
+                }, accent: gold),
+            ],
+          ),
           if (c.hasRoutines) routineButton(),
           button('Wake ${u.title}', () => edit(() => c.select(u))),
         ];
+      case StepId.wake:
+        return story(
+          '${u.title.toUpperCase()} ONLINE',
+          switch (u) {
+            Chassis.magpie =>
+              '“${u.memory}” Magpie checks the passenger list. Every name is still there. A shower of bolts rattles down from the roof.',
+            Chassis.anvil =>
+              '“${u.memory}” Anvil has been counting the seconds since the last train was due. The counter is full. Something cuts through the roof.',
+            Chassis.spark =>
+              '“${u.memory}” Spark lights every lamp in the hangar. One by one they go dark, starting at a fresh hole in the roof.',
+          },
+          'Scan the roof',
+          () => go(StepId.breach),
+        );
       case StepId.breach:
         return [
           heading(Enemy.needle.title, stat: '${Enemy.needle.hull} HP'),
           module(
             Part.strike,
-            'First fight',
-            'Follow the gold hints or play your way.',
+            'Hostile scout',
+            'Needle cuts the power cable. Its beam traces the line back to the reactor. Stop it before it signals the fleet.',
             accent: signal,
           ),
           button('Protect the hangar', () => start(Enemy.needle)),
@@ -616,7 +635,7 @@ class _ChapterState extends State<_Chapter> {
       case StepId.nest:
         return story(
           'NEST IN THE WAY',
-          'Shutter 03 is closing.',
+          'Power restored. Shutter 03 is closing on the blackbird’s nest.',
           'Stop the shutter',
           () => go(StepId.override),
         );
@@ -763,7 +782,7 @@ String _location(StepId step) => switch (step) {
   StepId.orbit => 'Orbital scan',
   StepId.archive => 'War archive',
   StepId.signal || StepId.nest || StepId.override => 'Shutter 03',
-  StepId.hangar || StepId.breach => 'Hangar',
+  StepId.hangar || StepId.wake || StepId.breach => 'Hangar',
   StepId.route => 'Reactor access',
   StepId.gantry => 'Assembly gantry',
   StepId.ring || StepId.lens => 'Reactor',

@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart'
 import 'robots.dart';
 
 part 'locations.dart';
+part 'shutter.dart';
 
 class _Particle {
   _Particle({
@@ -50,6 +51,7 @@ class Yard {
     if (stage != null) {
       final workshop = stage == 'hangar' || stage == 'gantry';
       unit = workshop ? min(w / 7.3, h / 5.17) : min(w / 7.85, h / 5.36);
+      if (stage == 'hangar') unit = min(w / 8.25, h / 5.17);
       base = h * (workshop ? .91 : .94);
     }
   }
@@ -360,9 +362,13 @@ class Yard {
     final v = view;
     c.save();
     c.clipRect(Rect.fromLTWH(0, 0, width, height));
-    location(c, img, v);
-    if (stage == null || (place != null && robots.length == 2)) deck(c, v);
-    if (stage != null) chapter(c, v, elapsed);
+    if (place == 'shutter') {
+      _shutter(c, width, height, stage == 'override' ? min(2.0, elapsed) : 0);
+    } else {
+      location(c, img, v);
+      if (stage == null || (place != null && robots.length == 2)) deck(c, v);
+      if (stage != null) chapter(c, v, elapsed);
+    }
     c.save();
     c.translate(v.x, v.y);
     c.scale(v.s);
@@ -373,7 +379,7 @@ class Yard {
     c.translate(v.x, v.y);
     c.scale(v.s);
     for (final m in robots) {
-      if (!m.rear) m.draw(c, inverse);
+      if (stage != 'hangar') m.draw(c, inverse);
     }
     effects(c);
     c.restore();

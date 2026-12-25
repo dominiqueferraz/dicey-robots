@@ -34,7 +34,15 @@ void main() {
     await press(find.text('Tutorial tips'));
     await press(find.byTooltip('Close'));
     await press(find.text('NEW GAME'));
-    await press(find.text('Skip to hangar'));
+    expect(find.text('Skip to hangar'), findsNothing);
+    for (final action in [
+      'Investigate signal',
+      'Open final record',
+      'Reactivate defence',
+      'Open hangar',
+    ]) {
+      await press(find.text(action));
+    }
     await press(find.text('Spark'));
     await press(find.byTooltip('Chapter menu'));
     await press(find.text('Home'));
@@ -48,6 +56,7 @@ void main() {
     await press(find.byTooltip('Return to chapter'));
     expect(find.text('Wake Spark'), findsOneWidget);
     await press(find.text('Wake Spark'));
+    await press(find.text('Scan the roof'));
     await press(find.text('Protect the hangar'));
     await press(find.byTooltip('Guide and restart'));
     expect(find.text('Show tutorial tips'), findsOneWidget);

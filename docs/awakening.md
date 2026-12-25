@@ -12,25 +12,23 @@
 
 Budget 10–15 minutes for a first clear. Three duels, one fork, one fitting stop. No currencies, research menus, Heat, random afflictions or compulsory reading. Design both routes to be winnable with every starter.
 
-## 1 — Before the title
+## 1 — The return
 
-Target 30–40 seconds to the hangar. Allow **Skip to hangar** immediately and replay from the archive. No narrator. Keep each terminal line on screen until legible. Respect reduced motion and let a tap advance a settled shot.
+The opening advances one scene per tap. Continue restores the current scene. Replay opening is available from the hangar menu.
 
-| Shot | Picture and action | Screen text |
-| --- | --- | --- |
-| 1 | In morning light a small bird pulls copper wire from an ivy-covered traffic signal. Pull back to reveal a highway disappearing into a lake. A mecha's hand rises from the water like a small island. | None |
-| 2 | The bird lands on a nest in the hand. A shadow crosses the lake against the direction of the clouds. Loose pieces of metal lift from the shore. | None |
-| 3 | High above, separate black arcs turn until they describe a circle. Cut to a matching outline on an old, cracked display underground. | ORBITAL ANOMALY DETECTED / COMPARING HISTORICAL SIGNATURES… / MATCH FOUND |
-| 4 | Two records align. The old one shows a sky filled with circles. Hold on the last entry in the human archive. | FIRST INVASION — FINAL RECORD / HUMANITY EXTINCT |
-| 5 | A relay closes. A line of lights travels down a flooded tunnel, illuminating roots and a bird's nest under a shutter marked 03. | THREAT CLASSIFICATION: EXTINCTION / REACTIVATING PLANETARY DEFENCE / CONTACTING COMMAND… / NO RESPONSE |
-| 6 | Hangar doors part behind the title **DICEY ROBOTS**. Three optics catch the light. | AVAILABLE DEFENCE UNITS: 3 / AVAILABLE PILOTS: 0 / ENABLING AUTONOMOUS OPERATION |
+| Scene | What the player learns |
+| --- | --- |
+| Reservoir | A blackbird pulls copper wire from a traffic light above a drowned highway. The light blinks after centuries of silence. |
+| Orbital scan | Black arcs form a ring. The defence network beneath the lake recognises it. |
+| War archive | The last train never left. The rings disappeared and the archive recorded human extinction. |
+| Shutter 03 | The bird weaves the copper into a nest on the sill where the shutter closes. Three defence units call for pilots and receive no answer. They can operate autonomously. |
 
-The nest under shutter 03 matters later. Frame it clearly in the strip of daylight beneath the door. The bird motif connects the exterior to the facility without implying a centuries-old nest.
+The nest is new. Restoring power later restarts the shutter motor and puts the bird in danger.
 
 <a id="selection"></a>
 ## 2 — Choose a mecha
 
-The camera stays on one hangar. Show all three silhouettes with names. Tap a bay or use labelled previous and next controls to bring it forward. Show hull, passive, power and a single line from memory. Offer **Wake Magpie**, **Wake Anvil** or **Wake Spark**. Start on Magpie. Browsing changes nothing. Confirmation saves the choice and begins the breach. The other two remain available on return.
+Tap a name to rotate that robot forward. A new choice redirects the turn from its current position. Reduced motion brings the selected robot forward immediately. The tabs, arena and Wake button keep their positions as the text changes. Selecting a name previews the hull, passive and power. **Wake** starts the expedition and saves the unit’s first memory scene.
 
 | | Magpie | Anvil | Spark |
 | --- | --- | --- | --- |
@@ -99,7 +97,9 @@ Each forecast symbol identifies a move in the enemy’s cycle. The upper damage 
 
 ## 3 — Breach at the hangar
 
-The chosen unit frees itself from the docking clamps. A many-jointed lens slips through a crack in the roof. It sweeps past the mecha and focuses on the lit cable leading underground. One filament cuts the cable. Emergency lighting comes on.
+The unit wakes to its last record. Magpie checks the passenger list, Anvil’s evacuation timer has reached its limit and Spark’s lamps go out one by one. **Scan the roof** reveals Needle cutting the power cable and tracing it to the reactor. Stop the scout before it signals the fleet.
+
+Optional gold bubbles point to the next die, selected weapon, Tune up, Attack, Reroll or the enemy forecast. They follow the scaled controls and let taps pass through. The gear menu toggles tips.
 
 > LOCAL POWER ONLY<br>
 > HOSTILE SCOUT — NEEDLE<br>

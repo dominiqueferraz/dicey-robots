@@ -1,11 +1,35 @@
 import 'package:flutter/widgets.dart';
 import 'package:dicey_robots/campaign.dart';
+import 'package:dicey_robots/art.dart';
 import 'package:dicey_robots/fight.dart';
 import 'package:dicey_robots/needle_tutorial.dart';
 import 'package:dicey_robots/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('weapon tip stays on screen beside a landscape arena', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(720, 360);
+    addTearDown(tester.view.reset);
+    final c = Campaign()..begin(Enemy.needle);
+    await tester.pumpWidget(ChapterApp(state: c, save: (_) {}, animate: false));
+    await tester.tap(
+      find.byWidgetPredicate((w) => w is Draggable<int> && w.data == 1),
+    );
+    await tester.pumpAndSettle();
+    final bubble = find.byKey(const ValueKey('lesson-bubble'));
+    final rect = tester.getRect(bubble);
+    final bay = tester.getRect(find.byKey(const ValueKey(Bay.shield)));
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(rect.bottom, lessThanOrEqualTo(360));
+    expect(rect.overlaps(bay), isFalse);
+    expect(
+      rect.left + (tester.widget<CustomPaint>(bubble).painter! as Speech).tail,
+      closeTo(bay.center.dx, 1),
+    );
+  });
   testWidgets(
     'tutorial follows the player through block, straight, Scan and tuning',
     (tester) async {
@@ -29,7 +53,28 @@ void main() {
         await press(find.byKey(ValueKey(b)));
       }
 
-      await put(1, Bay.shield);
+      void pointsAt(Finder target, {bool below = false}) {
+        final bubble = find.byKey(const ValueKey('lesson-bubble'));
+        final rect = tester.getRect(bubble);
+        final speech = tester.widget<CustomPaint>(bubble).painter! as Speech;
+        final control = tester.getRect(target);
+        expect(rect.left + speech.tail, closeTo(control.center.dx, 1));
+        expect(speech.up, below);
+        expect(
+          below ? rect.top - control.bottom : control.top - rect.bottom,
+          closeTo(4, 2),
+        );
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(320));
+      }
+
+      await tester.pumpAndSettle();
+      pointsAt(
+        find.byWidgetPredicate((w) => w is Draggable<int> && w.data == 1),
+      );
+      await die(1);
+      pointsAt(find.byKey(const ValueKey(Bay.shield)));
+      await press(find.byKey(const ValueKey(Bay.shield)));
       expect(find.text('Blocked! Tap the 4 for Sling'), findsOneWidget);
       await put(0, Bay.cannon);
       await put(3, Bay.fist);
@@ -38,10 +83,12 @@ void main() {
       await put(4, Bay.shield);
       expect(find.textContaining('Slipstream +14'), findsOneWidget);
       await press(find.text('Attack'));
+      pointsAt(find.byKey(const ValueKey('anvil-bubble')), below: true);
       await press(find.byKey(const ValueKey('anvil-bubble')));
       expect(find.text('Tap the 3 to try tuning'), findsOneWidget);
       await die(2);
       expect(find.textContaining('Tap + to tune'), findsOneWidget);
+      pointsAt(find.byTooltip('Tune up'));
       await press(find.byTooltip('Tune up'));
       await press(find.byKey(const ValueKey(Bay.cannon)));
       await put(0, Bay.cannon);

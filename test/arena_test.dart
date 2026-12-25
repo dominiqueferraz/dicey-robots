@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:dicey_robots/arena.dart';
 import 'package:dicey_robots/arena/arena_game.dart';
+import 'package:dicey_robots/arena/yard.dart';
 import 'package:dicey_robots/campaign.dart';
 import 'package:dicey_robots/fight.dart';
 import 'package:flame/game.dart' show Vector2;
@@ -53,6 +54,63 @@ void main() {
         layouts,
         hasLength(Chassis.values.length * Enemy.values.length * 2),
       );
+    },
+  );
+
+  test('the hangar turns continuously, even when redirected', () {
+    final game = ArenaGame((_, _) {}, (_, _) {});
+    void choose(String name, {bool reduced = false}) => game.display(
+      {'stage': 'hangar', 'unit': name, 'kit': 'standard'},
+      true,
+      reduced,
+    );
+    choose('magpie');
+    final first = game.me;
+    choose('anvil');
+    final anvil = game.me;
+    final start = anvil.x;
+    game.update(.16);
+    expect(anvil.x, inExclusiveRange(0, start));
+    final x = anvil.x;
+    choose('spark');
+    expect(anvil.x, closeTo(x, .001));
+    game.update(.5);
+    expect(game.me.x, closeTo(0, .001));
+    expect(game.yard.robots.last, game.me);
+    expect(game.yard.robots, contains(first));
+    choose('magpie', reduced: true);
+    expect(game.me.x, closeTo(0, .001));
+  });
+
+  test(
+    'shutter fills tall and wide frames without the hangar backdrop',
+    () async {
+      final blank = PictureRecorder();
+      Canvas(blank);
+      final empty = blank.endRecording();
+      final backdrop = await empty.toImage(8, 8);
+      empty.dispose();
+      addTearDown(backdrop.dispose);
+      for (final (width, height) in [(320, 580), (650, 240)]) {
+        final yard = Yard('signal', 'shutter', [], true)
+          ..resize(width.toDouble(), height.toDouble());
+        final recorder = PictureRecorder();
+        yard.draw(Canvas(recorder), backdrop, 0);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(width, height);
+        picture.dispose();
+        final pixels = (await image.toByteData())!;
+        image.dispose();
+        for (final x in [3, width ~/ 2, width - 4]) {
+          for (final y in [3, height ~/ 2, height - 4]) {
+            expect(
+              pixels.getUint8((y * width + x) * 4 + 3),
+              255,
+              reason: 'Uncovered shutter at ($x, $y)',
+            );
+          }
+        }
+      }
     },
   );
 
