@@ -23,6 +23,23 @@ def run(*command):
     subprocess.run(command, cwd=ROOT, check=True)
 
 
+def run_xcodebuild(*command):
+    # Flutter needs both phases on every build, even for Dart-only changes.
+    routine_notes = {
+        f"note: Run script build phase '{phase}' will be run during every build "
+        'because the option to run the script phase "Based on dependency analysis" is unchecked. '
+        f"(in target '{APP_NAME}' from project '{APP_NAME}')"
+        for phase in ("Run Script", "Thin Binary")
+    }
+    with subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, errors="replace") as process:
+        for line in process.stdout:
+            if line.strip() not in routine_notes:
+                print(line, end="", flush=True)
+    if process.returncode:
+        raise subprocess.CalledProcessError(process.returncode, command)
+
+
 def git_head():
     result = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=ROOT,
                             capture_output=True, text=True)
@@ -143,7 +160,7 @@ def build_and_verify_archive(args, archive, build_name, build_number):
         command.append("-allowProvisioningUpdates")
         print(f"Archiving {APP_NAME} with automatic development signing", flush=True)
     with tempfile.TemporaryDirectory(prefix="game-archive-") as derived:
-        run(*command, "-derivedDataPath", derived, "archive")
+        run_xcodebuild(*command, "-derivedDataPath", derived, "archive")
 
     with (archive / "Info.plist").open("rb") as metadata:
         archive_info = plistlib.load(metadata)
