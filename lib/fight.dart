@@ -319,7 +319,7 @@ class Fight {
     final bonus = (enemy == Enemy.duel || enemy == Enemy.collector) && m.hit > 0
         ? 3 * (t ~/ moves.length)
         : 0;
-    return (name: m.name, hit: m.hit + bonus, guard: m.guard);
+    return (action: m, hit: m.hit + bonus, guard: m.guard);
   }
 
   bool get canReroll => !over && rerolls > 0 && dice.any((d) => d.canRoll);

@@ -6,6 +6,8 @@ import '../fight.dart';
 import 'robots.dart';
 import 'yard.dart';
 
+part 'enemy_moves.dart';
+
 class _Tween {
   _Tween(this.duration, this.apply);
   final double duration;
@@ -633,15 +635,16 @@ class Battle {
           ),
       ];
     }
-    final move = state['move'], id = move?['id'];
+    final Move? move = state['move'];
+    final ranged = move?.action.ranged ?? false;
     List<Charge> split(int n) => [
       for (var left = n; left > 0; left -= 6) Charge(min(6, left)),
     ];
-    final hit = split(move?['hit'] ?? 0);
-    it.dice['arm'] = id == 'cannon' ? [] : hit;
-    it.dice['gun'] = id == 'cannon' ? hit : [];
-    it.dice['wall'] = split(move?['guard'] ?? 0);
-    final arm = id == 'punch' || id == 'slam'
+    final hit = split(move?.hit ?? 0);
+    it.dice['arm'] = ranged ? [] : hit;
+    it.dice['gun'] = ranged ? hit : [];
+    it.dice['wall'] = split(move?.guard ?? 0);
+    final arm = !ranged && hit.isNotEmpty
         ? {'armRx': 1.25, 'foreRx': -4.26}
         : {'armRx': .5, 'foreRx': -1.3};
     if (it.rest['armRx'] != arm['armRx']) {
@@ -655,10 +658,11 @@ class Battle {
     initialized = true;
   }
 
-  Future<void> play(Fight fight, String move) async {
+  Future<void> play(Fight fight) async {
     // Snapshot everything before the first await. The caller commits immediately.
     final r = fight.preview,
-        guard = fight.move().guard,
+        move = fight.move(),
+        guard = move.guard,
         patterns = fight.patterns;
     final combos = [
       for (final f in fight.activeCombos)
@@ -754,7 +758,7 @@ class Battle {
       await wait(300);
       return;
     }
-    if (guard > 0 && move != 'brace') {
+    if (guard > 0 && move.hit > 0) {
       await tw(it.p, {
         'guardArm': 0,
         'armLx': it.rest['armLx']!,
@@ -763,7 +767,9 @@ class Battle {
     }
     if (combos.any((f) => f.combo.stuns)) {
       await stagger(it);
-    } else if (move != 'brace') {
+    } else if (move.hit == 0) {
+      await defend(move.action);
+    } else {
       final n = r.take, k = .5 + n / 16;
       int hitMe(int d) {
         final q = min(hp, d);
@@ -773,13 +779,18 @@ class Battle {
         return q;
       }
 
-      if (move == 'cannon') {
+      if (move.action == EnemyMove.cannon) {
         await shell(it, r.block, hitMe);
+      } else if (move.action.ranged) {
+        await fire(move.action, n, k, hitMe);
       } else {
-        if (move == 'slam') {
-          await leap(it, n, k);
-        } else {
-          await punch(it, n, k);
+        switch (move.action) {
+          case EnemyMove.slam:
+            await leap(it, n, k);
+          case EnemyMove.punch:
+            await punch(it, n, k);
+          default:
+            await strike(move.action, n, k);
         }
         hitMe(n);
         await back(it);

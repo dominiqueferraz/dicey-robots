@@ -146,6 +146,15 @@ void main() {
       expect(find.textContaining('Next'), findsNothing);
       expect(find.bySemanticsLabel(RegExp('Next Cannon 12')), findsOneWidget);
       expect(tester.getSize(bubble).height, greaterThan(closed.height));
+      final forecast = find.byKey(const ValueKey('forecast'));
+      expect(
+        tester
+            .widgetList<Text>(
+              find.descendant(of: forecast, matching: find.byType(Text)),
+            )
+            .map((text) => text.data),
+        ['12', '5'],
+      );
       expect(
         find.descendant(
           of: bubble,

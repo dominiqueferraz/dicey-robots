@@ -92,7 +92,7 @@ void main() {
     game.onGameResize(Vector2(400, 300));
     final battle = game.battle!;
     var done = false;
-    final playback = battle.play(fight, moveAnimation(fight.move())).then((_) {
+    final playback = battle.play(fight).then((_) {
       done = true;
     });
     fight.commit();
@@ -113,6 +113,26 @@ void main() {
     expect(game.yard.air, isEmpty);
     expect(game.yard.beam, isNull);
   }
+
+  test('each forecast plays its own move and resolves once', () async {
+    final seen = <EnemyMove>{};
+    for (final enemy in Enemy.values) {
+      for (final (turn, move) in enemy.moves.indexed) {
+        expect(seen.add(move), isTrue);
+        for (final block in [false, true]) {
+          final f = Fight(enemy: enemy, seed: 42)..turn = turn;
+          if (block) f.dice[0] = Die(6, bay: Bay.shield);
+          expect(f.move().action, move);
+          expect(
+            f.move(1).action,
+            enemy.moves[(turn + 1) % enemy.moves.length],
+          );
+          await checkPlayback(f);
+        }
+      }
+    }
+    expect(seen, containsAll(EnemyMove.values));
+  });
 
   test('victory and defeat finish with the committed health', () async {
     await checkPlayback(

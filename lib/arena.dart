@@ -4,12 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'arena/arena_game.dart';
 import 'fight.dart';
 
-String moveAnimation(Move m) => switch (m.name) {
-  'Lance' || 'Pierce' || 'Discharge' || 'Cannon' => 'cannon',
-  'Drop' || 'Shear' || 'Slam' => 'slam',
-  _ => m.hit == 0 ? 'brace' : 'punch',
-};
-
 Map<String, dynamic> scene(Fight s, Set<int> rightSlot) {
   final m = s.move();
   return {
@@ -33,9 +27,7 @@ Map<String, dynamic> scene(Fight s, Set<int> rightSlot) {
             },
         ],
     },
-    'move': s.over
-        ? null
-        : {'id': moveAnimation(m), 'hit': m.hit, 'guard': m.guard},
+    'move': s.over ? null : m,
   };
 }
 
@@ -114,7 +106,7 @@ class ArenaState extends State<Arena> {
     final battle = game.battle;
     if (!ready || battle == null) return;
     try {
-      playback = battle.play(fight, moveAnimation(fight.move()));
+      playback = battle.play(fight);
       await playback;
     } finally {
       game.finishPlayback();

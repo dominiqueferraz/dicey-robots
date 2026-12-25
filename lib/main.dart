@@ -571,17 +571,53 @@ class _BoardState extends State<Board> {
         ? s.weaponName(weapons.first)
         : s.unit.title;
     final hit = left ? r.deal : r.take, guard = left ? r.block : m.guard;
-    Widget moveIcon(Move move) {
-      if (move.name == 'Scan') {
-        return const Icon(Icons.radar, size: 20, color: cream);
-      }
-      return MechIcon(switch (moveAnimation(move)) {
-        'slam' => Part.hammer,
-        'cannon' => Part.cannon,
-        'brace' => Part.shield,
-        _ => Part.fist,
-      }, size: 21);
-    }
+    Widget moveIcon(Move move) => switch (move.action) {
+      EnemyMove.punch => const MechIcon(Part.fist, size: 21),
+      EnemyMove.cannon => const MechIcon(Part.cannon, size: 21),
+      EnemyMove.brace => const MechIcon(Part.shield, size: 21),
+      EnemyMove.slam => const MechIcon(Part.hammer, size: 21),
+      EnemyMove.probe => const Icon(Icons.my_location, size: 20, color: signal),
+      EnemyMove.scan => const Icon(Icons.radar, size: 20, color: signal),
+      EnemyMove.pierce => const Icon(
+        Icons.double_arrow_rounded,
+        size: 21,
+        color: signal,
+      ),
+      EnemyMove.lock => const Icon(
+        Icons.lock_outline_rounded,
+        size: 20,
+        color: gold,
+      ),
+      EnemyMove.shear => const Icon(Icons.content_cut, size: 20, color: gold),
+      EnemyMove.reset => const Icon(Icons.restart_alt, size: 21, color: gold),
+      EnemyMove.draw => const Icon(
+        Icons.compress_rounded,
+        size: 21,
+        color: cyan,
+      ),
+      EnemyMove.vent => const Icon(Icons.air_rounded, size: 21, color: cyan),
+      EnemyMove.discharge => const Icon(
+        Icons.bolt_rounded,
+        size: 21,
+        color: cyan,
+      ),
+      EnemyMove.sweep => const Icon(
+        Icons.swipe_left_rounded,
+        size: 21,
+        color: cream,
+      ),
+      EnemyMove.lance => const MechIcon(Part.rail, size: 21),
+      EnemyMove.extract => const Icon(
+        Icons.unfold_less,
+        size: 21,
+        color: cream,
+      ),
+      EnemyMove.drop => const Icon(
+        Icons.vertical_align_bottom,
+        size: 21,
+        color: cream,
+      ),
+    };
 
     final actionIcon = left
         ? MechIcon(
@@ -604,7 +640,7 @@ class _BoardState extends State<Board> {
     final statuses = left
         ? robotStatus
         : <_BubbleStatus>[
-            if (m.name == 'Drop')
+            if (m.action == EnemyMove.drop)
               (
                 name: 'Next cycle',
                 icon: const Icon(Icons.update_rounded, color: gold, size: 17),
@@ -617,9 +653,9 @@ class _BoardState extends State<Board> {
               item.bonus == null ? item.name : '${item.name} +${item.bonus}',
         )
         .join(', ');
-    final height = expanded ? 94.0 : 68.0;
+    final height = expanded ? 104.0 : 68.0;
 
-    Widget total(Part icon, int amount) => Expanded(
+    Widget total(Part icon, int amount, {Color color = ink}) => Expanded(
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -628,7 +664,7 @@ class _BoardState extends State<Board> {
             spacing: 3,
             children: [
               MechIcon(icon, size: 21),
-              label('$amount', big: true, size: 23, color: ink),
+              label('$amount', big: true, size: 23, color: color),
             ],
           ),
         ),
@@ -654,6 +690,7 @@ class _BoardState extends State<Board> {
                   total(Part.strike, hit),
                   Container(
                     width: 1,
+                    margin: EdgeInsets.symmetric(horizontal: expanded ? 10 : 0),
                     height: 17,
                     color: const Color(0x55101e20),
                   ),
@@ -678,15 +715,7 @@ class _BoardState extends State<Board> {
                         )
                     else if (!left || weapons.isNotEmpty)
                       actionIcon,
-                    if (expanded && m.hit != hit) ...[
-                      label('${m.hit}', size: 15),
-                      const Icon(
-                        Icons.arrow_forward_rounded,
-                        size: 14,
-                        color: mist,
-                      ),
-                      label('$hit', size: 15),
-                    ],
+                    if (expanded && m.hit != hit) label('${m.hit}', size: 17),
                     if (statuses.isNotEmpty && (!left || weapons.isNotEmpty))
                       Container(width: 1, height: 14, color: bezel),
                     for (final item in statuses)
@@ -713,24 +742,14 @@ class _BoardState extends State<Board> {
             if (expanded)
               Container(
                 key: const ValueKey('forecast'),
-                height: 26,
-                decoration: const BoxDecoration(
-                  border: Border(top: BorderSide(color: bezel)),
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 4,
-                    children: [
-                      const MechIcon(Part.advance, size: 14, tint: mist),
-                      moveIcon(next),
-                      const MechIcon(Part.strike, size: 17),
-                      label('${next.hit}', size: 16),
-                      const MechIcon(Part.guard, size: 17),
-                      label('${next.guard}', size: 16),
-                    ],
-                  ),
+                height: 34,
+                decoration: box(sky, radius: 7),
+                child: Row(
+                  children: [
+                    total(Part.strike, next.hit, color: cream),
+                    moveIcon(next),
+                    total(Part.guard, next.guard, color: cream),
+                  ],
                 ),
               ),
           ],
@@ -1819,7 +1838,7 @@ class _BoardState extends State<Board> {
               else ...[
                 if (s.hp == 0)
                   label(
-                    '${s.enemy.moves[(s.turn - 1) % s.enemy.moves.length].name}, lost ${s.lastLoss} hull',
+                    '${s.enemy.moves[(s.turn - 1) % s.enemy.moves.length].title}, lost ${s.lastLoss} hull',
                   ),
                 action(
                   s.hp == 0

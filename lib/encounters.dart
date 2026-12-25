@@ -51,39 +51,60 @@ enum Kit {
   final String title, tip;
 }
 
-typedef Move = ({String name, int hit, int guard});
+enum EnemyMove {
+  punch('Punch', 9, 3),
+  cannon('Cannon', 12, 5),
+  brace('Brace', 0, 12),
+  slam('Slam', 20, 0),
+  probe('Probe', 6, 1),
+  scan('Scan', 0, 0),
+  pierce('Pierce', 6, 0),
+  lock('Lock', 6, 10),
+  shear('Shear', 14, 0),
+  reset('Reset', 4, 6),
+  draw('Draw', 12, 1),
+  vent('Vent', 0, 5),
+  discharge('Discharge', 16, 0),
+  sweep('Sweep', 9, 3),
+  lance('Lance', 12, 5),
+  extract('Extract', 0, 12),
+  drop('Drop', 20, 0);
+
+  const EnemyMove(this.title, this.hit, this.guard);
+  final String title;
+  final int hit, guard;
+
+  bool get ranged => switch (this) {
+    cannon || pierce || draw || discharge || lance => true,
+    _ => false,
+  };
+}
+
+typedef Move = ({EnemyMove action, int hit, int guard});
+
+extension MoveName on Move {
+  String get name => action.title;
+}
 
 enum Enemy {
   duel('Anvil', 100, [
-    (name: 'Punch', hit: 9, guard: 3),
-    (name: 'Cannon', hit: 12, guard: 5),
-    (name: 'Brace', hit: 0, guard: 12),
-    (name: 'Slam', hit: 20, guard: 0),
+    EnemyMove.punch,
+    EnemyMove.cannon,
+    EnemyMove.brace,
+    EnemyMove.slam,
   ]),
-  needle('Needle', 32, [
-    (name: 'Probe', hit: 6, guard: 1),
-    (name: 'Scan', hit: 0, guard: 0),
-    (name: 'Pierce', hit: 6, guard: 0),
-  ]),
-  clasp('Clasp', 58, [
-    (name: 'Lock', hit: 6, guard: 10),
-    (name: 'Shear', hit: 14, guard: 0),
-    (name: 'Reset', hit: 4, guard: 6),
-  ]),
-  siphon('Siphon', 54, [
-    (name: 'Draw', hit: 12, guard: 1),
-    (name: 'Vent', hit: 0, guard: 5),
-    (name: 'Discharge', hit: 16, guard: 0),
-  ]),
+  needle('Needle', 32, [EnemyMove.probe, EnemyMove.scan, EnemyMove.pierce]),
+  clasp('Clasp', 58, [EnemyMove.lock, EnemyMove.shear, EnemyMove.reset]),
+  siphon('Siphon', 54, [EnemyMove.draw, EnemyMove.vent, EnemyMove.discharge]),
   collector('Collector', 100, [
-    (name: 'Sweep', hit: 9, guard: 3),
-    (name: 'Lance', hit: 12, guard: 5),
-    (name: 'Extract', hit: 0, guard: 12),
-    (name: 'Drop', hit: 20, guard: 0),
+    EnemyMove.sweep,
+    EnemyMove.lance,
+    EnemyMove.extract,
+    EnemyMove.drop,
   ]);
 
   const Enemy(this.title, this.hull, this.moves);
   final String title;
   final int hull;
-  final List<Move> moves;
+  final List<EnemyMove> moves;
 }

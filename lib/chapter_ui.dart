@@ -337,7 +337,7 @@ class _ChapterState extends State<_Chapter> {
               padding: const EdgeInsets.all(8),
               child: Column(
                 children: [
-                  label(move.name, size: 16),
+                  label(move.title, size: 16),
                   const SizedBox(height: 4),
                   Semantics(
                     label: '${move.hit} attack, ${move.guard} guard',

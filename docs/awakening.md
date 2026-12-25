@@ -86,6 +86,17 @@ Each face routine triggers on one or more matching loaded dice. Patch repairs 4 
 
 Flurry deals 8 damage in three hits. Overload deals 18 piercing damage and cancels retaliation for five consecutive faces. Gambit adds the sum of five loaded dice. With a sixth virtual die, it takes the highest five. Spark can skip any individual match, including either straight, without spending it.
 
+### Enemy movement and forecasts
+
+Each forecast symbol identifies a move in the enemy’s cycle. The upper damage value accounts for the current defense. Expand the bubble to see the next move and its base attack and guard for that turn.
+
+| Enemy | Motion in turn order |
+| --- | --- |
+| Needle | Probe darts forward and retracts. Scan sweeps a thin beam down the player. Pierce fires a short, narrow shot. |
+| Clasp | Lock closes both arms around the target. Shear crosses the blades. Reset springs up from a crouch and recoils. |
+| Siphon | Draw pulls light inward. Vent releases three puffs. Discharge sends a pulsing beam outward. |
+| Collector | Sweep swings low to high. Lance aligns the arms and fires. Extract retracts the guard. Drop hangs in the air before slamming down. |
+
 ## 3 — Breach at the hangar
 
 The chosen unit frees itself from the docking clamps. A many-jointed lens slips through a crack in the roof. It sweeps past the mecha and focuses on the lit cable leading underground. One filament cuts the cable. Emergency lighting comes on.
@@ -161,8 +172,8 @@ The ring turns toward the player.
 | --- | --- | ---: | ---: | --- |
 | 1 | Sweep | 9 | 3 | One limb swings wide. Decide how much damage to accept while setting up a pattern. |
 | 2 | Lance | 12 | 5 | Two limbs align. Cannon bypasses the closed plates. |
-| 3 | Extract | 0 | 12 | All arms lift the reactor. Fire through guard, bank dice, or exploit excess shield with Entrench. |
-| 4 | Drop | 20 | 0 | The lifted mass hangs over the mecha. Block, cancel, race the knockout or take the hit to exploit the opening. |
+| 3 | Extract | 0 | 12 | The guard retracts toward the core. Fire through guard, bank dice, or exploit excess shield with Entrench. |
+| 4 | Drop | 20 | 0 | The Collector hangs over the mecha. Block, cancel, race the knockout or take the hit to exploit the opening. |
 
 Repeat. Each completed cycle adds 3 to every damaging move. Extract stays at zero. Show the cycle arrow with **+3** during Drop and reflect the increase in the next forecast. The second cycle hits for 12, 15, 0 and 23. Even a cancelled Drop advances the cycle. A cracked outer ring at half hull is visual damage only.
 
