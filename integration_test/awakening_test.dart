@@ -68,7 +68,7 @@ void main() {
       expect(robot.scale, greaterThanOrEqualTo(.75));
       expect(robot.spots['root']!.y, greaterThan(lead.spots['root']!.y));
     }
-    await press(find.text('Ram  /  Mortar  /  Wall'));
+    await press(find.text('Ram: Mortar: Wall'));
     await press(find.text('Combos'));
     expect(find.text('Brace'), findsOneWidget);
     await press(find.byTooltip('Close'));

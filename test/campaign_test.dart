@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dicey_robots/campaign.dart';
 import 'package:dicey_robots/fight.dart';
 import 'package:dicey_robots/main.dart';
@@ -41,6 +43,77 @@ class _RepeatableChapter extends Campaign {
 }
 
 void main() {
+  test('Docking on victory banks the wreck once and keeps pending salvage', () {
+    final c = Campaign()..begin(Enemy.needle);
+    c.fight!.foe = 0;
+    c.dock();
+    final saved = Campaign.restore(c.save())..victory();
+    expect(saved.scrap, 1);
+    saved.depart();
+    expect(saved.step, StepId.route);
+    saved.begin(Enemy.siphon);
+    saved.dock();
+    expect(saved.scrap, 1);
+    saved.depart();
+    saved.begin(Enemy.siphon);
+    saved.fight!.foe = 0;
+    saved.dock();
+    final next = Campaign.restore(saved.save())..depart();
+    expect(next.step, StepId.gantry);
+    expect(next.scrap, 3);
+    expect(next.buildPart(Kit.light), false);
+    next.recover(Kit.armour);
+    next.begin(Enemy.collector);
+    next.fight!.foe = 0;
+    next.dock();
+    expect(next.scrap, 6);
+    expect(next.buildPart(Kit.drill), false);
+    expect(next.buildPart(Kit.light), true);
+    expect(next.buildPart(Kit.light), false);
+    expect(next.scrap, 2);
+    next.depart();
+    expect(next.step, StepId.lens);
+    next.step = StepId.city;
+    next.dock();
+    next.depart();
+    expect(next.step, StepId.route);
+    expect(next.salvage, isNull);
+    next.begin(Enemy.clasp);
+    expect(next.fight!.kit, Kit.light);
+    expect(next.buildPart(Kit.plate), false);
+  });
+
+  test('Old gantry saves receive credit only once', () {
+    final c = Campaign()..begin(Enemy.clasp);
+    c.fight!.foe = 0;
+    c.victory();
+    c.recover(Kit.drill);
+    final old = jsonDecode(c.save()) as Map
+      ..remove('wrecks')
+      ..remove('scrap')
+      ..remove('checkpoint');
+    final restored = Campaign.restore(jsonEncode(old));
+    expect(restored.scrap, 3);
+    expect(Campaign.restore(restored.save()).scrap, 3);
+    expect(restored.fitted, Kit.drill);
+  });
+
+  for (final u in Chassis.values) {
+    for (final enemy in [Enemy.clasp, Enemy.siphon]) {
+      test('${u.title} can clear ${enemy.title} with each workshop kit', () {
+        for (final kit in Kit.values) {
+          final c = Campaign()
+            ..select(u)
+            ..fitted = kit
+            ..begin(enemy, retry: true);
+          expect(c.fight!.kit, kit);
+          play(c.fight!);
+          expect(c.fight!.foe, 0, reason: kit.title);
+        }
+      });
+    }
+  }
+
   testWidgets(
     'changing units keeps the hangar fixed and saves the wake scene',
     (tester) async {
@@ -125,7 +198,7 @@ void main() {
           await button('Attack');
         }
         expect(c.fight!.foe, 0);
-        await button('CONTINUE');
+        await button('SCRAP ${c.fight!.enemy.title.toUpperCase()}');
       }
 
       for (final name in [

@@ -86,6 +86,8 @@ Find dormant units in the world. Restore power, remove a parasite or survive a c
 
 ## Parts and salvage
 
+**Playable Chapter 1.** The [gantry and workshop](awakening.md#salvage-and-fitting) bank scrap immediately and retain parts across sorties. Needle yields 1, either route yields 2 and the Collector yields 3. Each route victory includes one free recovery. Fabrication costs 4 scrap for another discovered part. One shared part can be fitted for route and boss battles. The hangar resumes at a checkpoint and the workshop stores each wreck’s story. Unbanked scrap, field repairs and the broader equipment economy below remain future design goals.
+
 A chassis carries a core, two arm mounts and one body mount, each active mount with two sockets. Keep the three visible equipment areas. Allow compatible replacements and duplicate parts. Later passive module slots modify existing effects without adding more dice targets. Let someone try an all-offence build and see the cost in the incoming damage preview.
 
 Offer three recognisable options from a defeated machine or the site it occupied. A first recovery records its blueprint, even if dismantled later. Manufacture known human parts within a starting budget. Alien specimens need the laboratory before reproduction. Spend field scrap on repairs, manufacturing or branching upgrades. Tune the economy after measuring how often a player wants to change parts. Avoid permanent stat purchases that erase early decisions.

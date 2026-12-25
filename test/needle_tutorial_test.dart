@@ -95,7 +95,7 @@ void main() {
       await put(4, Bay.fist);
       expect(find.text('Attack now to finish the fight'), findsOneWidget);
       await press(find.text('Attack'));
-      await press(find.text('CONTINUE'));
+      await press(find.text('SCRAP NEEDLE'));
       expect(c.step, StepId.route);
     },
   );

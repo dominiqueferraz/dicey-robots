@@ -169,7 +169,7 @@ void showRoutines(
                         ),
                       ),
                       label(
-                        '${deck.length + spare.length} / ${campaign.library.length}',
+                        '${deck.length + spare.length} of ${campaign.library.length}',
                         color: cyan,
                         size: 16,
                       ),
@@ -193,7 +193,7 @@ void showRoutines(
                   child: Column(
                     children: [
                       label(
-                        '${combo.title}   /   ${unit.patternName(current)}',
+                        '${combo.title}: ${unit.patternName(current)}',
                         size: 17,
                         color: gold,
                       ),

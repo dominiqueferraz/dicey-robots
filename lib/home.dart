@@ -224,7 +224,7 @@ class _HomeState extends State<_Home> {
                                 place,
                                 if (c.step.index >= StepId.hangar.index)
                                   c.unit.title,
-                              ].join('  /  '),
+                              ].join(': '),
                             )
                           else
                             control(

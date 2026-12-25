@@ -212,7 +212,7 @@ class _BoardState extends State<Board> {
       return;
     }
     if (!s.patterns.containsKey(f)) {
-      say('${s.need(f)} — ${s.combo(f).effect}');
+      say('${s.need(f)}: ${s.combo(f).effect}');
       return;
     }
     change(() {
@@ -455,6 +455,11 @@ class _BoardState extends State<Board> {
                 label: label('${s.unit.title} profile', size: 16),
               ),
               for (final (icon, tip) in [
+                if (s.campaign)
+                  (
+                    Part.gear,
+                    'Scrap each victory. Keep one free part after the shaft or conduit. Spend ${Campaign.buildCost} scrap in the workshop to build another. Return to the hangar to change units at a checkpoint.',
+                  ),
                 if (s.enemy == Enemy.needle)
                   (
                     Part.shield,
@@ -465,7 +470,7 @@ class _BoardState extends State<Board> {
                 if (s.campaign)
                   (
                     Part.drive,
-                    '${s.unit.core} — ${s.unit.effect} Tap Power to use it. Undo removes it before Attack spends the charge. Moving dice keeps it active. Tuning or rerolling cancels it.',
+                    '${s.unit.core}: ${s.unit.effect} Tap Power to use it. Undo removes it before Attack spends the charge. Moving dice keeps it active. Tuning or rerolling cancels it.',
                   ),
                 (
                   Part.strike,
@@ -1115,7 +1120,7 @@ class _BoardState extends State<Board> {
                         ),
                       ),
                       subtitle: Text(
-                        '${s.need(f)} — ${s.combo(f).effect}',
+                        '${s.need(f)}: ${s.combo(f).effect}',
                         style: const TextStyle(color: mist),
                       ),
                       trailing: spent
@@ -1840,18 +1845,56 @@ class _BoardState extends State<Board> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              label(
-                s.foe == 0 ? 'YOU WIN' : 'SCRAPPED',
-                size: 42,
-                big: true,
-                color: gold,
-              ),
-              const SizedBox(height: 12),
-              label('Duel ended in ${s.turn} turns'),
-              const SizedBox(height: 12),
+              if (!s.campaign || s.hp == 0) ...[
+                label(
+                  s.foe == 0 ? 'YOU WIN' : 'SCRAPPED',
+                  size: 42,
+                  big: true,
+                  color: gold,
+                ),
+                const SizedBox(height: 12),
+                label('Duel ended in ${s.turn} turns'),
+                const SizedBox(height: 12),
+              ],
               if (!s.campaign)
                 action('FIGHT AGAIN', restart)
               else ...[
+                if (s.foe == 0) ...[
+                  label(
+                    'VICTORY: ${s.turn} TURNS',
+                    size: 24,
+                    big: true,
+                    color: gold,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      switch (s.enemy) {
+                        Enemy.needle => 'The fallen lens points down. Something is dismantling the reactor.',
+                        Enemy.clasp => 'A lift bell rings. The doors open on an empty shaft.',
+                        Enemy.siphon => 'The pumps stop. A voice comes through the flooded cable.',
+                        Enemy.collector =>
+                          'The last bolt falls. The station lights come on.',
+                        Enemy.duel => '',
+                      },
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: cream,
+                        fontSize: 16,
+                        height: 1.15,
+                      ),
+                    ),
+                  ),
+                  label(
+                    '+${s.enemy.scrap} scrap: ${switch (s.enemy) {
+                      Enemy.needle => 'Reactor map',
+                      Enemy.collector => 'Gravity lens',
+                      _ => 'Choose a part',
+                    }}',
+                    color: cyan,
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (s.hp == 0)
                   label(
                     '${s.enemy.moves[(s.turn - 1) % s.enemy.moves.length].title}, lost ${s.lastLoss} hull',
@@ -1859,7 +1902,7 @@ class _BoardState extends State<Board> {
                 action(
                   s.hp == 0
                       ? 'RETRY ${s.enemy.title.toUpperCase()}'
-                      : 'CONTINUE',
+                      : 'SCRAP ${s.enemy.title.toUpperCase()}',
                   s.hp == 0 ? widget.retry! : widget.advance!,
                 ),
                 if (s.hp == 0 && widget.refit != null)

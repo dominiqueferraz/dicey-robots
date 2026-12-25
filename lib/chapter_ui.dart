@@ -55,8 +55,10 @@ class _ChapterState extends State<_Chapter> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Return to the hangar?'),
-        content: const Text(
-          'This expedition will end. Recovered blueprints and the Gravity lens stay in storage.',
+        content: Text(
+          step == StepId.fight && c.fight!.foe != 0
+              ? 'Restart this encounter from its checkpoint. Your scrap, parts and combos stay in storage.'
+              : 'Your progress and salvage will be waiting when you leave the hangar.',
         ),
         actions: [
           TextButton(
@@ -65,16 +67,13 @@ class _ChapterState extends State<_Chapter> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('End expedition'),
+            child: const Text('Dock'),
           ),
         ],
       ),
     );
     if (mounted && yes == true) {
-      edit(() {
-        c.fight = null;
-        c.step = StepId.hangar;
-      });
+      edit(c.dock);
     }
   }
 
@@ -132,17 +131,11 @@ class _ChapterState extends State<_Chapter> {
                         [
                           ...c.blueprints.map((k) => k.title),
                           if (c.cleared) 'Gravity lens',
-                        ].join('  /  '),
+                        ].join(': '),
                       ),
                     ),
-                  if (c.cleared)
-                    item(
-                      'Replay from route choice',
-                      () => edit(() {
-                        c.select(c.unit);
-                        c.step = StepId.route;
-                      }),
-                    ),
+                  if (c.checkpoint == null && c.cleared)
+                    item('Replay Needle', () => edit(() => c.select(c.unit))),
                   item('Replay opening', () => go(StepId.lake)),
                 ],
                 if (opening || step == StepId.hangar)
@@ -382,12 +375,83 @@ class _ChapterState extends State<_Chapter> {
     _ => Part.shield,
   };
   String effect(Kit kit) => switch (kit) {
-    Kit.drill => '${c.unit.partName(Bay.fist)}  —  1–3 deal double damage',
-    Kit.armour => '${c.unit.partName(Bay.shield)}  —  1–3 give double block',
-    Kit.light => '${c.unit.partName(Bay.cannon)}  —  3–6 pierce for +1 total',
+    Kit.drill => '${c.unit.partName(Bay.fist)}: 1–3 deal double damage',
+    Kit.armour => '${c.unit.partName(Bay.shield)}: 1–3 give double block',
+    Kit.light => '${c.unit.partName(Bay.cannon)}: 3–6 pierce for +1 total',
     Kit.plate => '+8 hull with standard gear',
-    Kit.standard => Bay.values.map(c.unit.partName).join('  /  '),
+    Kit.standard => Bay.values.map(c.unit.partName).join(': '),
   };
+
+  void workshop() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: ink,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              heading('Workshop', stat: '${c.scrap} scrap'),
+              const Text(
+                'Fit one part for the route and reactor. Needle uses standard gear. Built parts stay in storage.',
+              ),
+              for (final k in Kit.values)
+                if (k == Kit.standard || c.blueprints.contains(k))
+                  module(
+                    part(k),
+                    '${k.title}: ${k == c.fitted ? "Fitted" : "Fit"}',
+                    effect(k),
+                    accent: k == c.fitted ? gold : cyan,
+                    onTap: () {
+                      edit(() => c.fitted = k);
+                      Navigator.pop(ctx);
+                    },
+                  )
+                else if (c.available(k))
+                  module(
+                    part(k),
+                    'Build ${k.title}: ${Campaign.buildCost} scrap',
+                    effect(k),
+                    accent: c.scrap >= Campaign.buildCost ? gold : mist,
+                    onTap: c.scrap < Campaign.buildCost
+                        ? null
+                        : () {
+                            edit(() => c.buildPart(k));
+                            Navigator.pop(ctx);
+                          },
+                  )
+                else
+                  module(Part.lock, k.title, switch (k) {
+                    Kit.drill => 'Scrap Clasp in the maintenance shaft.',
+                    Kit.armour => 'Scrap Siphon in the flooded conduit.',
+                    _ => 'Scrap either route enemy.',
+                  }, accent: mist),
+              if (c.wrecks.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                heading('Wreck records', stat: '${c.wrecks.length} of 4'),
+                for (final enemy in c.wrecks)
+                  module(Part.gear, enemy.title, enemy.record),
+              ],
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget workshopButton() => module(
+    part(c.fitted),
+    'Workshop: ${c.scrap} scrap',
+    '${c.fitted.title} fitted: ${c.blueprints.length} of 4 parts',
+    accent: gold,
+    onTap: workshop,
+  );
 
   Widget routineButton() {
     final count = c.library.where(c.unlocked).length;
@@ -405,7 +469,7 @@ class _ChapterState extends State<_Chapter> {
         .where(c.library.contains)
         .where(c.unlocked)
         .map((f) => c.unit.combo(f).title)
-        .join('  /  ');
+        .join(': ');
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: tap(
@@ -428,17 +492,20 @@ class _ChapterState extends State<_Chapter> {
                     if (names.isNotEmpty)
                       label('Recovered   $names', size: 13, color: cream)
                     else
-                      Row(
-                        spacing: 4,
-                        children: [
-                          for (final f in c.deck)
-                            MechIcon(comboPart(f), size: 16),
-                        ],
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          spacing: 4,
+                          children: [
+                            for (final f in c.deck)
+                              MechIcon(comboPart(f), size: 16),
+                          ],
+                        ),
                       ),
                   ],
                 ),
               ),
-              label('$count/${c.library.length}', size: 14, color: cyan),
+              label('$count of ${c.library.length}', size: 14, color: cyan),
               const MechIcon(Part.advance, size: 16),
             ],
           ),
@@ -480,7 +547,10 @@ class _ChapterState extends State<_Chapter> {
         );
       case StepId.hangar:
         return [
-          heading('Select unit', stat: '${u.hull} HP'),
+          heading(
+            'Select unit',
+            stat: '${u.hull + (c.fitted == Kit.plate ? 8 : 0)} HP',
+          ),
           tabs(
             Chassis.values,
             u,
@@ -498,13 +568,20 @@ class _ChapterState extends State<_Chapter> {
                     Chassis.anvil => Part.guard,
                     Chassis.spark => Part.die,
                   },
-                  Bay.values.map(u.partName).join('  /  '),
+                  Bay.values
+                      .map((bay) => u.equippedName(bay, c.fitted))
+                      .join(': '),
                   switch (u) {
                     Chassis.magpie => 'First tune free',
                     Chassis.anvil => u.trait,
                     Chassis.spark => 'Stack combos. Pair +2 damage',
                   },
-                  onTap: () => showRobotProfile(context, u, deck: c.deck),
+                  onTap: () => showRobotProfile(
+                    context,
+                    u,
+                    deck: c.deckFor(u),
+                    kit: c.fitted,
+                  ),
                 ),
             ],
           ),
@@ -520,7 +597,15 @@ class _ChapterState extends State<_Chapter> {
             ],
           ),
           if (c.hasRoutines) routineButton(),
-          button('Wake ${u.title}', () => edit(() => c.select(u))),
+          if (c.hasRoutines) workshopButton(),
+          button(
+            c.checkpoint != null
+                ? 'Resume ${_location(c.checkpoint!)}'
+                : c.cleared
+                ? 'Choose a route'
+                : 'Wake ${u.title}',
+            () => edit(c.depart),
+          ),
         ];
       case StepId.wake:
         return story(
@@ -568,17 +653,29 @@ class _ChapterState extends State<_Chapter> {
             ],
           ),
           forecast(enemy),
+          workshopButton(),
           routineButton(),
           button('Face ${enemy.title}', () => start(enemy)),
         ];
       case StepId.gantry:
         if (c.salvage == null) {
           return [
-            heading('Salvage one part'),
+            heading('Recover one part', stat: '${c.scrap} scrap'),
+            module(
+              Part.gear,
+              '${c.route.title} scrapped: +${c.route.scrap}',
+              c.route.record,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              c.options.every(c.blueprints.contains)
+                  ? 'All parts stored. Tap one to fit it for free.'
+                  : 'Tap a part to keep it and fit it for free.',
+            ),
             for (final k in c.options)
               module(
                 part(k),
-                k.title,
+                c.blueprints.contains(k) ? '${k.title}: Owned' : k.title,
                 effect(k),
                 accent: gold,
                 onTap: () => edit(() => c.recover(k)),
@@ -590,12 +687,7 @@ class _ChapterState extends State<_Chapter> {
             'Loadout',
             stat: '${u.hull + (c.fitted == Kit.plate ? 8 : 0)} HP',
           ),
-          tabs(
-            [c.salvage!, Kit.standard],
-            c.fitted,
-            (k) => k.title,
-            (k) => edit(() => c.fitted = k),
-          ),
+          workshopButton(),
           module(part(c.fitted), 'Equipped', effect(c.fitted)),
           module(Part.drive, '${u.core}   ×1', u.effect, accent: gold),
           routineButton(),
@@ -656,13 +748,13 @@ class _ChapterState extends State<_Chapter> {
             'CHAPTER CLEAR',
             '“The next train will arrive shortly.”',
             'Return to hangar',
-            () => go(StepId.hangar),
+            () => edit(c.dock),
           ),
           TextButton(
             onPressed: () => showDialog<void>(
               context: context,
               builder: (ctx) => AlertDialog(
-                title: const Text('Chapter 2 — The Silent City'),
+                title: const Text('Chapter 2: The Silent City'),
                 content: const Text(
                   'Platform 03\nEvacuation unit still transmitting.',
                 ),
@@ -738,9 +830,7 @@ class _ChapterState extends State<_Chapter> {
                                 context,
                                 unit,
                                 deck: c.deckFor(unit),
-                                kit: step == StepId.hangar
-                                    ? Kit.standard
-                                    : c.fitted,
+                                kit: c.fitted,
                               ),
                               onAnchors: (_) {},
                               onHealth: (_, _) {},

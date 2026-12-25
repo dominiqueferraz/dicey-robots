@@ -120,6 +120,8 @@ Start and retry with seed 7. The hand is **4, 6, 2, 3, 1** and the queue is **5,
 3. Load 1 in the defensive part to complete 1–4. Magpie deals 23 with Slipstream and the Claw bonus, Anvil deals 19 with Barrage and Spark deals 20 with Flash.
 4. Tap the enemy bubble during Scan to see Pierce. Tune 3 to 4 with +. Load it and a 5 in the piercing part. Magpie can finish here. Anvil and Spark add another 5 in the melee part. Attack for a knockout.
 
+Tap **Scrap Needle** to recover 1 scrap and the reactor map. A short transmission follows each win. The workshop keeps the longer record from each machine. Returning to the hangar directly from victory also banks the wreck once. Home preserves an unclaimed result.
+
 On victory the Scout collapses. Its detached lens keeps trying to point through the floor. The mecha follows the cable to a schematic. The reactor is still running. Something is taking it apart.
 
 ## 4 — Choose a way down
@@ -146,14 +148,18 @@ Both fights start with a fresh bag, all five routines and one core charge. On th
 
 A gantry lifts the wreck. Follow a specific component from the wreck to its new mount. On route A the Sentinel had caught a human maintenance drill in its jaws. On B the Harvester had peeled reactive plates from a bulkhead. This lets the player fit human equipment before alien research is possible.
 
-Choose one recovery. Record the blueprint, preview the swap and allow **Fit** or **Keep standard kit**. Store the displaced part. Allow free swaps at the gantry before the boss and after a defeat.
+Clasp and Siphon each yield 2 scrap. Heat from atmospheric entry still glows on Clasp’s shell. Siphon’s scavenging exposes a human evacuation recording in the conduit. Tap one of three parts to store its blueprint and fit it immediately. An owned part is marked and can be refitted. After recovery, use **Workshop** to return to the standard kit or fit any stored part for free. Fit one at a time.
+
+The workshop also opens at route selection and in the hangar. Spend 4 scrap to build and fit another part from any previously scrapped route enemy. This keeps the first choice meaningful with only 3 scrap before the boss. The Collector yields another 3 scrap and the gravity lens. There is no cost to carry a part into another expedition. Needle always uses the original kit.
+
+**Return to hangar** keeps the current scene, including a pending recovery. During battle it returns to preparation for the breach, route choice or gantry. Choose a chassis and resume. Use **Home** to keep a turn in progress. After the city signal, the main hangar action leads to route choice. The menu offers **Replay Needle**. Replaying a fight earns scrap again, while retrying a loss or reopening a claimed reward adds nothing.
 
 | Choice | Mount and rule | Trade-off against the boss |
 | --- | --- | --- |
 | A only — Drill | Replaces the melee part. Accept 1–3, double the sum, subtract guard once. | Two threes hit for 12 on an open turn. Fives and sixes lose a destination. |
 | B only — Reactive armour | Replaces the defensive part. Accept 1–3, double the sum for block. Counts as shield for Anvil. | Two threes block 12. High dice cannot protect you here. |
 | Either — Light cannon | Replaces the piercing part. Accept 3–6, pierce guard, add 1 once if loaded. | Threes become useful during heavy guard. Forgo the route-specific part. |
-| Either — Shield spare | Keep all three original parts. Record its blueprint and fit a spare plate for +8 maximum and current hull this expedition. | More room for mistakes with the familiar socket rules. |
+| Either — Shield spare | Keep all three original parts. Record its blueprint and fit a spare plate for +8 maximum and current hull while fitted. | More room for mistakes with the familiar socket rules. |
 
 The gantry fully repairs the mecha and displays the core available for the next fight. Show its effect in one sentence and let the player preview a sample use on the fitting screen. This preview never consumes the real charge. The reactor schematic resolves into a live image.
 
@@ -179,7 +185,7 @@ Repeat. Each completed cycle adds 3 to every damaging move. Extract stays at zer
 
 **Why the core matters.** During Extract, Magpie can copy a lone Sling six into the empty second socket. Anvil can turn a pair of shield fives into 20 damage. Spark can turn 4, 4, 4, 5 into four fours, then load all four to cancel Drop with Blackout if still available. Show legal previews, never trigger these automatically. Saving a core for Drop must remain a real choice.
 
-**Defeat.** A reserve winch drags the chassis back through the blast door. Show the last move and actual hull loss. Offer **Refit** and **Retry Collector**. Restore full hull, fresh routines and one charge. Keep the salvage choice. Retry the same opening seed to support learning. Never repeat the salvage award. Earlier defeats retry the current duel at full hull. Allow a voluntary restart from selection with a clear warning about expedition progress.
+**Defeat.** A reserve winch drags the chassis back through the blast door. Show the last move and actual hull loss. Offer **Refit** and **Retry Collector**. Restore full hull, fresh routines and one charge. Keep the salvage choice. Retry the same opening seed to support learning. Never repeat the salvage award. Earlier defeats retry the current duel at full hull. Explain the checkpoint before docking.
 
 ## 6 — After the fight
 

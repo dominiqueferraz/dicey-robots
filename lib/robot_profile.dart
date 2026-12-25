@@ -271,7 +271,7 @@ void showRobotProfile(
                     ),
                   ),
                   label(
-                    fight == null ? '$hull HP' : '${fight.hp} / $hull HP',
+                    fight == null ? '$hull HP' : '${fight.hp} of $hull HP',
                     size: 17,
                   ),
                   IconButton(
