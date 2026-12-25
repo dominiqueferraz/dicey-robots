@@ -1,10 +1,7 @@
-import 'dart:async';
-import 'dart:convert';
-
-import 'package:flutter/services.dart';
+import 'package:flame/game.dart' show GameWidget;
 import 'package:flutter/widgets.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
+import 'arena/arena_game.dart';
 import 'fight.dart';
 
 String moveAnimation(Move m) => switch (m.name) {
@@ -59,140 +56,74 @@ class Arena extends StatefulWidget {
 }
 
 class ArenaState extends State<Arena> {
-  final controller = WebViewController();
-  bool ready = false;
-  Map<Chassis, Rect> targets = {};
-  Completer<void>? playback;
-  @override
-  void initState() {
-    super.initState();
-    _start();
-  }
-
-  Future<void> _start() async {
-    final files = await Future.wait(
-      [
-        'arena.html',
-        'robots.js',
-        'locations.js',
-        'yard.js',
-        'battle.js',
-      ].map((file) => rootBundle.loadString('assets/$file')),
-    );
-    final panels = await Future.wait(
-      ['interiors', 'exteriors'].map((name) async {
-        final data = await rootBundle.load('assets/$name.jpg');
-        final bytes = data.buffer.asUint8List(
-          data.offsetInBytes,
-          data.lengthInBytes,
-        );
-        return '<img hidden id="$name" src="data:image/jpeg;base64,${base64Encode(bytes)}">';
-      }),
-    );
-    if (!mounted) return;
-    await controller.setBackgroundColor(const Color(0xff233e44));
-    await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
-    await controller.addJavaScriptChannel(
-      'Duel',
-      onMessageReceived: (message) {
+  late final game = ArenaGame(
+    (hp, foe) {
+      if (mounted) widget.onHealth(hp, foe);
+    },
+    (boxes, anchors) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        switch (message.message) {
-          case 'ready':
-            ready = true;
-            sync(true);
-          case 'done':
-            playback?.complete();
-            playback = null;
-          default:
-            final data = jsonDecode(message.message);
-            if (data['targets'] case final List boxes) {
-              setState(
-                () => targets = {
-                  for (final box in boxes)
-                    Chassis.values.byName(box[0]): Rect.fromLTRB(
-                      box[1].toDouble(),
-                      box[2].toDouble(),
-                      box[3].toDouble(),
-                      box[4].toDouble(),
-                    ),
-                },
-              );
-            } else if (data['anchors'] case final List points) {
-              widget.onAnchors([
-                for (final p in points)
-                  Offset(p[0].toDouble(), p[1].toDouble()),
-              ]);
-            } else {
-              widget.onHealth(data['hp'], data['foe']);
-            }
-        }
-      },
-    );
-    await controller.loadHtmlString(
-      files.first
-          .replaceFirst('<!--panels-->', panels.join())
-          .replaceFirst('/*renderer*/', files.skip(1).join('\n')),
-    );
-  }
-
-  void sync(bool reset) {
-    if (ready && playback == null) {
-      controller.runJavaScript('display(${jsonEncode(widget.state)},$reset)');
+        setState(() {
+          targets = {
+            for (final entry in boxes.entries)
+              Chassis.values.byName(entry.key): entry.value,
+          };
+        });
+        if (anchors.isNotEmpty) widget.onAnchors(anchors);
+      });
+    },
+  );
+  bool get ready => game.ready;
+  Map<Chassis, Rect> targets = {};
+  Future<void>? playback;
+  bool? reduced;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disable = MediaQuery.disableAnimationsOf(context);
+    if (reduced != disable) {
+      reduced = disable;
+      if (playback == null) game.display(widget.state, true, disable);
     }
   }
 
   @override
   void didUpdateWidget(Arena oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.state != widget.state) {
-      sync(
-        widget.state.containsKey('stage') ||
-            widget.state['hp'] > oldWidget.state['hp'] ||
-            widget.state['foe'] > oldWidget.state['foe'],
-      );
-    }
+    if (playback != null) return;
+    final state = widget.state, old = oldWidget.state;
+    final reset =
+        [
+          'stage',
+          'unit',
+          'enemy',
+          'kit',
+        ].any((key) => state[key] != old[key]) ||
+        (state['stage'] == null &&
+            (state['hp'] > old['hp'] || state['foe'] > old['foe']));
+    game.display(state, reset, reduced!);
+  }
+
+  @override
+  void dispose() {
+    game.images.clearCache();
+    super.dispose();
   }
 
   Future<void> play(Fight fight) async {
-    if (!ready) return;
-    final r = fight.preview,
-        patterns = fight.patterns,
-        combos = fight.activeCombos;
-    final result = {
-      'repair': r.repair,
-      'punch': r.punch,
-      'punchHit': r.punchHit,
-      'shot': r.shot,
-      'bonus':
-          (fight.resonance ? 2 : 0) +
-          (fight.entrenched ? fight.excess : 0) +
-          fight.partBonus(Bay.cannon),
-      'shield': r.shield,
-      'take': r.take,
-      'block': r.block,
-      'guard': fight.move().guard,
-      'move': widget.state['move'],
-      'cancelled': combos.any((f) => fight.combo(f).stuns),
-      'combos': [
-        for (final f in combos)
-          {
-            'name': fight.combo(f).title,
-            'id': f.name,
-            'dmg': fight.damage(f),
-            'blocks': fight.combo(f).blocks,
-            'faces': patterns[f],
-          },
-      ],
-    };
-    final done = playback = Completer<void>();
-    await controller.runJavaScript(
-      'void play(${jsonEncode(widget.state)},${jsonEncode(result)})',
-    );
-    await done.future;
+    final battle = game.battle;
+    if (!ready || battle == null) return;
+    try {
+      playback = battle.play(fight, moveAnimation(fight.move()));
+      await playback;
+    } finally {
+      game.finishPlayback();
+      playback = null;
+    }
   }
 
   void speedUp() {
-    if (ready) controller.runJavaScript('Battle.fast(true)');
+    game.battle?.fast = true;
   }
 
   @override
@@ -202,7 +133,7 @@ class ArenaState extends State<Arena> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          IgnorePointer(child: WebViewWidget(controller: controller)),
+          IgnorePointer(child: GameWidget(game: game, autofocus: false)),
           if (inspect != null)
             for (final MapEntry(key: unit, value: rect) in targets.entries)
               Positioned.fromRect(

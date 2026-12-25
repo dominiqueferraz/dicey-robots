@@ -1,7 +1,10 @@
 import 'package:dicey_robots/main.dart';
+import 'package:dicey_robots/arena.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'transitions.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -11,10 +14,20 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(ChapterApp.launch(prefs));
-    await tester.pumpAndSettle();
+    await pumpTransition(tester);
     Future<void> press(Finder finder) async {
       await tester.tap(finder);
-      await tester.pumpAndSettle();
+      await pumpTransition(tester);
+      // Both the sheet and the chapter route animate out on return.
+      if (find.text('CONTINUE').evaluate().isNotEmpty) {
+        for (
+          var i = 0;
+          i < 20 && find.byType(Arena).evaluate().isNotEmpty;
+          i++
+        ) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
     }
 
     await press(find.text('Settings'));
@@ -25,6 +38,7 @@ void main() {
     await press(find.text('Spark'));
     await press(find.byTooltip('Chapter menu'));
     await press(find.text('Home'));
+
     expect(find.textContaining('Spark'), findsOneWidget);
     await press(find.text('CONTINUE'));
     expect(find.text('Wake Spark'), findsOneWidget);
@@ -39,6 +53,7 @@ void main() {
     expect(find.text('Show tutorial tips'), findsOneWidget);
     await tester.ensureVisible(find.text('Home'));
     await press(find.text('Home'));
+
     expect(find.textContaining('Needle'), findsOneWidget);
   });
 }

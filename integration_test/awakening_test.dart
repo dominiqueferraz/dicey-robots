@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart' show TabBarView;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import 'transitions.dart';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('Wake Anvil, shield the first hit and resume the next turn', (
@@ -18,7 +20,7 @@ void main() {
     Future<void> press(Finder finder) async {
       await tester.ensureVisible(finder);
       await tester.tap(finder);
-      await tester.pumpAndSettle();
+      await pumpTransition(tester);
     }
 
     Future<ArenaState> waitReady() async {
@@ -33,40 +35,37 @@ void main() {
     Future<void> checkLocation(String place) async {
       final arena = await waitReady();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        await arena.controller.runJavaScriptReturningResult(
-          'Number(cast.place === "$place" && [me,foe].every(m => '
-          'm.spots.head && Math.abs(m.spots.nearSole.y) < .001 && '
-          'Math.abs(m.spots.farSole.y - .13) < .001))',
-        ),
-        1,
-      );
+      expect(arena.game.yard.place, place);
+      expect(arena.game.yard.robots, hasLength(2));
+      for (final robot in arena.game.yard.robots) {
+        expect(robot.spots, contains('head'));
+        expect(robot.spots['nearSole']!.y, closeTo(0, .001));
+        expect(robot.spots['farSole']!.y, closeTo(.13, .001));
+      }
     }
 
     final opening = await waitReady();
-    expect(
-      await opening.controller.runJavaScriptReturningResult(
-        "Number(['interiors','exteriors'].every(id=>document.getElementById(id).naturalWidth>0))",
-      ),
-      1,
-    );
+    for (final sheet in ['interiors.jpg', 'exteriors.jpg']) {
+      expect(opening.game.images.fromCache(sheet).width, greaterThan(0));
+    }
     await press(find.text('Skip to hangar'));
     await press(find.text('Anvil'));
     await tester.pump(const Duration(milliseconds: 350));
     final preview = await waitReady();
-    expect(
-      (await preview.controller.runJavaScriptReturningResult(
-        "cast.list.filter(m => m === me ? !m.rear : "
-        "m.rear && m.scale >= .75 && m.spots.root.y > me.spots.root.y).length",
-      )),
-      3,
-    );
+    expect(preview.game.yard.robots, hasLength(3));
+    final lead = preview.game.me;
+    expect(lead.rear, isFalse);
+    for (final robot in preview.game.yard.robots.where((m) => m != lead)) {
+      expect(robot.rear, isTrue);
+      expect(robot.scale, greaterThanOrEqualTo(.75));
+      expect(robot.spots['root']!.y, greaterThan(lead.spots['root']!.y));
+    }
     await press(find.text('Ram  /  Mortar  /  Wall'));
     await press(find.text('Combos'));
     expect(find.text('Brace'), findsOneWidget);
     await press(find.byTooltip('Close'));
     await tester.longPress(find.byKey(const ValueKey('inspect-anvil')));
-    await tester.pumpAndSettle();
+    await pumpTransition(tester);
     expect(find.text('Reinforced'), findsOneWidget);
     expect(find.text(Chassis.anvil.trait), findsNWidgets(2));
     await press(find.byTooltip('Close'));
@@ -91,7 +90,7 @@ void main() {
     for (int i = 0; i < 120 && arena.playback != null; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.pumpAndSettle();
+    await pumpTransition(tester);
     expect(arena.playback, isNull);
     final resumed = Campaign.restore(save);
     expect(resumed.fight!.hp, 85);
@@ -141,19 +140,28 @@ void main() {
       );
       await checkLocation('reactor');
       final rig = await waitReady();
-      expect(
-        await rig.controller.runJavaScriptReturningResult(
-          "Number(['head','torso','fist','armR','shield','muzzle','cannon'].every(k=>Number.isFinite(me.spots[k]?.x)&&Number.isFinite(me.spots[k]?.y)))",
-        ),
-        1,
-        reason: unit.title,
-      );
+      for (final key in [
+        'head',
+        'torso',
+        'fist',
+        'armR',
+        'shield',
+        'muzzle',
+        'cannon',
+      ]) {
+        final p = rig.game.me.spots[key]!;
+        expect(
+          p.x.isFinite && p.y.isFinite,
+          isTrue,
+          reason: '${unit.title} $key',
+        );
+      }
       await press(find.text('Attack'));
       rig.speedUp();
       for (int tick = 0; tick < 150 && rig.playback != null; tick++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      await tester.pumpAndSettle();
+      await pumpTransition(tester);
       expect(rig.playback, isNull, reason: unit.title);
       expect(c.fight!.turn, 1);
       expect(c.fight!.foe, Enemy.collector.hull - expected.deal);
@@ -183,35 +191,32 @@ void main() {
     expect(find.byKey(const ValueKey('forecast-three')), findsOneWidget);
     final before = c.save();
     await tester.longPress(find.byKey(const ValueKey('inspect-spark')));
-    await tester.pumpAndSettle();
+    await pumpTransition(tester);
     await tester.fling(find.byType(TabBarView), const Offset(-320, 0), 850);
-    await tester.pumpAndSettle();
+    await pumpTransition(tester);
     expect(find.textContaining('skip it this turn'), findsOneWidget);
     await tester.tap(find.byTooltip('Close'));
-    await tester.pumpAndSettle();
+    await pumpTransition(tester);
     expect(c.save(), before);
     expect(find.byKey(const ValueKey('status-Resonance')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey(Finish.house)));
-    await tester.pumpAndSettle();
+    await pumpTransition(tester);
     expect(c.fight!.preview.take, 6);
     await tester.tap(find.byKey(const ValueKey(Finish.house)));
-    await tester.pumpAndSettle();
-    await arena.controller.runJavaScript(
-      "const played=[]; const announce=ui.call; ui.call = name => {if(name) played.push(name); announce(name)}",
-    );
+    await pumpTransition(tester);
+    final played = <String>[];
     await tester.tap(find.text('Attack'));
     await tester.pump();
     arena.speedUp();
     for (int i = 0; i < 180 && arena.playback != null; i++) {
+      final caption = arena.game.yard.caption;
+      if (caption.isNotEmpty && played.lastOrNull != caption) {
+        played.add(caption);
+      }
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(arena.playback, isNull);
-    expect(
-      await arena.controller.runJavaScriptReturningResult(
-        "Number(played.join(',')==='Polarity,Surge')",
-      ),
-      1,
-    );
+    expect(played, ['Polarity', 'Surge']);
     expect(c.fight!.used, {Finish.three, Finish.house});
     expect((c.fight!.foe, c.fight!.hp), (67, 50));
   });

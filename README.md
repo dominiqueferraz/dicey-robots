@@ -10,7 +10,7 @@ Long-press a robot in the hangar or tap the parts card to inspect its [starting 
 
 In each campaign fight, tap **Power** between Reroll and Attack to preview its once-per-fight power. Attack spends the charge. Dice edits cancel the preview. Retry a loss with the same seed, or refit at the gantry before retrying the Collector. Finish the chapter to replay from route selection. Chapter 2 is a teaser.
 
-The campaign uses the same articulated renderer and combat board as the duel. The opening and ending are tap-through scenes. [Campaign tests](test/campaign_test.dart) cover the six routes, combat rules, compact layouts and a complete playthrough. Run the native input test on one device at a time with `bin/flutter test integration_test/awakening_test.dart -d <android-emulator-id>` or add `--flavor 'Dicey Robots'` for iOS.
+The campaign uses the same articulated renderer and combat board as the duel. The opening and ending are tap-through scenes. [Campaign tests](test/campaign_test.dart) cover the six routes, combat rules, compact layouts and a complete playthrough. Run the full arena and navigation suite on one device at a time with `bin/flutter test integration_test/verify_arena.dart -d <android-emulator-id>` or add `--flavor 'Dicey Robots'` for iOS.
 
 ## Playing a duel
 
@@ -32,8 +32,8 @@ The key decision is whether to spend a high die now or keep it for a later patte
 
 - [Fight rules](lib/fight.dart) implement the seeded twelve-die bag, move schedule, finishers, damage preview and local save format. The turn commits before animation so closing the app during playback resumes after that turn.
 - [Flutter board](lib/main.dart) handles input, layout, health, the damage preview and local preferences. Browser saves are separate. This build is silent.
-- [Arena bridge](lib/arena.dart) loads the articulated mechs, layered city and combat choreography into an offline platform WebView. The renderer receives a resolved turn and reports intermediate health for display. No web server or Node installation is required.
-- [Rule tests](test/fight_test.dart) include the TypeScript seed 42 sequence across two bags. [Widget tests](test/widget_test.dart) exercise compact phones, larger phones and tablets. [Device test](integration_test/duel_test.dart) exercises a live WebView and verifies cannon playback and combo selection.
+- [Arena](lib/arena.dart) embeds a [Flame game](lib/arena/arena_game.dart) that draws the articulated robots and chapter scenes on a Flutter canvas. [Combat playback](lib/arena/battle.dart) snapshots the turn before it commits and reports intermediate health for display.
+- [Rule tests](test/fight_test.dart) include the TypeScript seed 42 sequence across two bags. [Widget tests](test/widget_test.dart) exercise compact phones, larger phones and tablets. [Device test](integration_test/duel_test.dart) exercises the Flame arena and verifies cannon playback and combo selection.
 
 The launcher icon and Reservoir title artwork show Magpie with a blackbird. The home screen and opening use hand-drawn vector lettering. Two four-panel illustrations supply the scenery for the offline renderer. It draws the articulated mecha, effects and story events over the appropriate panel. Five ivory pips are inset in the side of its angular head. Barlow and Big Shoulders are distributed under the [Barlow license](fonts/barlow-OFL.txt) and [Big Shoulders license](fonts/bigshoulders-OFL.txt).
 

@@ -6,6 +6,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
+import 'transitions.dart';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('salvaged combos survive refitting and play in the arena', (
@@ -24,9 +26,9 @@ void main() {
     );
     Future<void> press(Finder target) async {
       await tester.ensureVisible(target);
-      await tester.pumpAndSettle();
+      await pumpTransition(tester);
       await tester.tap(target);
-      await tester.pumpAndSettle();
+      await pumpTransition(tester);
     }
 
     await press(find.text('Swap combos'));

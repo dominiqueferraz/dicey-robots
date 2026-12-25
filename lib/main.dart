@@ -1725,7 +1725,7 @@ class _BoardState extends State<Board> {
         : size.width;
     final budget = sideDeck ? size.height : size.height / 2;
     // Grow the entire deck together so the dice and hit targets grow with
-    // the sockets. Keep the WebView at native resolution across resizes.
+    // the sockets. Keep the arena at native resolution across resizes.
     final scale = min(
       width / (sideDeck ? 380 : 560),
       budget / 370,
