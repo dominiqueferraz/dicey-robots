@@ -30,13 +30,13 @@ void main() {
       }
 
       await put(1, Bay.shield);
-      expect(find.text('Blocked! Tap the 4 for Cannon'), findsOneWidget);
+      expect(find.text('Blocked! Tap the 4 for Sling'), findsOneWidget);
       await put(0, Bay.cannon);
       await put(3, Bay.fist);
       await put(2, Bay.fist);
-      expect(find.text('Load 1 in Shield for a straight'), findsOneWidget);
+      expect(find.text('Load 1 in Wing for a straight'), findsOneWidget);
       await put(4, Bay.shield);
-      expect(find.textContaining('Rail shot +12'), findsOneWidget);
+      expect(find.textContaining('Slipstream +14'), findsOneWidget);
       await press(find.text('Attack'));
       await press(find.byKey(const ValueKey('anvil-bubble')));
       expect(find.text('Tap the 3 to try tuning'), findsOneWidget);
@@ -67,7 +67,7 @@ void main() {
           follow();
         }
         expect(fight.preview.take, 0);
-        expect(fight.preview.deal, 20);
+        expect(fight.preview.deal, [23, 19, 20][unit.index]);
         expect(fight.active, Finish.straight);
         expect(Lesson.forBoard(fight)!.attack, true);
         fight.commit();
@@ -78,7 +78,7 @@ void main() {
         expect(fight.tune(die, 1), true);
         expect(fight.load(die, Bay.cannon), true);
         follow();
-        follow();
+        if (fight.preview.deal < fight.foe) follow();
         expect(Lesson.forBoard(fight)!.attack, true);
         fight.commit();
         expect((fight.foe, fight.hp), (0, unit.hull));

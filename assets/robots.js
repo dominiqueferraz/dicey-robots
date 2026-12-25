@@ -184,11 +184,89 @@ function die(g, x, y, s, v, look, turn) {
   g.stroke();
   g.restore();
 }
-// Loaded dice are parts of the limb, not stickers. d is { v, t }; t counts up from loading, so a new die snaps in with a bounce.
-const loaded = (list) => (list || []).filter((d) => d.t >= 0);
-function cube(d, x, y, s, look) {
-  die(c, x, y, s * (d.t < 0.2 ? 1.35 - d.t * 1.75 : 1), d.v, look);
+// Keep a two-socket mount aligned with the tray, even with the first
+// socket empty. Enemy charges follow their firing order.
+function seated(list,index) {
+  if(!list)return;
+  return list.find((d,i)=>(d.seat ?? i)===index);
 }
+
+// Seated faces share the joint transform and stay inside the socket lip
+// while loading. Projectiles and combo effects keep their free-standing form.
+function socket(d,x,y,size,style,enemy=false) {
+  const round=style==='rotor', organic=style==='seed';
+  const cut=organic ? .27 : style==='claw' ? .18 : .09;
+  const live=d && d.t>=0;
+  const rim=organic?'#bc6842':round?'#78c6b0':style==='claw'?'#cd7543':'#86a5a4';
+  at(x,y,0,()=>{
+    c.scale(size,size);
+    function outline(r) {
+      if(round) {
+        c.beginPath();
+        c.arc(0,0,r,0,2*PI);
+      } else {
+        const k=r*(1-cut*2);
+        path([[-k,r],[k,r],[r,k],[r,-k],[k,-r],[-k,-r],[-r,-k],[-r,k]],organic ? .13 : .04);
+      }
+    }
+    function layer(r,color) {
+      outline(r);
+      c.fillStyle=color;
+      c.fill();
+    }
+    layer(.5,INK);
+    layer(.452,tone(live?rim:steel));
+    layer(.404,INK);
+    if(!live) {
+      layer(.346,tone(joint));
+      if(round) {
+        disc(0,0,.215,INK,0);
+        disc(0,0,.115,steel,0);
+        ink([[-.214,.189],[0,.265],[.205,.192]],.049,'#699a90');
+      } else {
+        for(const y of [-.11,.11]) {
+          ink([[-.21,y-.045],[.21,y+.045]],.085,INK);
+          ink([[-.17,y+.02],[.17,y+.09]],.026,steel);
+        }
+      }
+      return;
+    }
+    // A bright edge and a shaded sill recess the pip surface into the bezel.
+    const face=enemy?'#ffc751':round?'#d4f7e7':'#fff1cf';
+    const r=.378*Math.min(1,.62+3*d.t);
+    layer(r,face);
+    c.save();
+    c.clip();
+    const v=c.getTransform();
+    c.rotate(Math.atan2(-v.b,v.d));
+    c.fillStyle=enemy?'#ffe79a':'#ffffff';
+    c.fillRect(-.5,-.4,1,.11);
+    c.fillStyle=enemy?'#d98439':round?'#86b7aa':'#c5af91';
+    c.fillRect(-.5,.289,1,.12);
+    c.restore();
+    const pitch=round ? .49 : .514;
+    for(const [dx,dy] of DOTS[d.v]) {
+      disc(dx*r*pitch,dy*r*pitch,r*(d.v===1 ? .355 : .214),INK,0);
+    }
+  });
+}
+
+// The strike volume can grow each cycle. Fit additional rows into the
+// same piece of armor rather than widening it beyond its joints.
+function magazine(list,x,y,w,h,style,maxSize) {
+  if(!list.length)return;
+  let cols=1, size=0;
+  for(let n=1;n<=list.length;n++) {
+    const fit=Math.min(w/n,h/Math.ceil(list.length/n),maxSize);
+    if(fit>size) {size=fit;cols=n;}
+  }
+  const rows=Math.ceil(list.length/cols);
+  list.forEach((d,i)=>{
+    const row=Math.floor(i/cols), count=Math.min(cols,list.length-row*cols);
+    socket(d,x+(i%cols-(count-1)/2)*size,y+((rows-1)/2-row)*size,size,style,true);
+  });
+}
+
 function at(x, y, turn, draw) {
   c.save();
   c.translate(x, -y);
@@ -352,16 +430,6 @@ function rig(o) {
 }
 
 
-function pack(g, x, y, sizes, look='foe') {
-  const per = g.length < 3 ? g.length : g.length < 5 ? 2 : 3,
-    rows = Math.ceil(g.length / per),
-    s = sizes[rows > 1 ? 1 : 0];
-  g.forEach((d, i) => {
-    const row = Math.floor(i / per),
-      n = Math.min(per, g.length - row * per);
-    cube(d, x + ((i % per) - (n - 1) / 2) * s, y + ((rows - 1) / 2 - row) * s, s, look);
-  });
-}
 // Armor outlines share a coordinate system with the rig. Each pair is a
 // vertex in local joint space, so the bevels rotate with their plates.
 const steel = '#48595a', joint = '#243336', ivory = '#f4d6a5', amber = '#ffbc43';
@@ -415,6 +483,14 @@ function barrelSleeve(m,x,y,rotation) {
 }
 function magpie() {
   const red = '#b35431', shadow = '#b28c69', light = '#ffb657';
+  function channel(dice,x,y) {
+    at(x,y,0,()=>{
+      plate(joint,-.26,.36,-.14,.51,.2,.48,.255,.32,.255,-.39,.12,-.51,-.22,-.48,-.26,-.31);
+      facet(red,-.29,.34,-.23,.43,-.23,-.4,-.31,-.23);
+      seam('#f6c38a',.24,.31,.24,-.32,.12,-.46);
+      for(let i=0;i<2;i++)socket(seated(dice,i),0,.226-i*.452,.446,'claw');
+    });
+  }
   return rig({
     l1: .96, l2: 1.08, foot: .17, stance: .29,
     sx: -.33, farX: .34, sy: 1.14, hx: .29, hy: 1.59, reach: 3.55,
@@ -479,29 +555,26 @@ function magpie() {
       facet(ivory,.06,.18,.31,.09,.25,-.04,.04,.025);
       // A travelling hinge ties the feather-shaped guard to the spine.
       const a = p.shield;
-      const hingeX=-.97+2.4*a, hingeY=.09+Math.sin(a*PI)*.72+a*.63;
+      const hingeX=-1.04+2.47*a, hingeY=.09+Math.sin(a*PI)*.72+a*.63;
       bar(-.43,1.06,hingeX,hingeY+.32,.19,joint);
       bar(-.42,.92,hingeX,hingeY+.17,.085,steel);
       bearing(-.43,1.06,.138,red);
       at(hingeX,hingeY, .2*(1-a), () => {
         c.transform(.86+.14*a,.10*(1-a),0,1,0,0);
-        plate(steel,-.23,-1.11,.29,-.25,.27,.64,.41,.46,.39,-.28,-.1,-1.04);
-        plate(ivory, -.27,.58, -.05,.83, .28,.64, .29,-.28, -.24,-1.12);
-        facet(shadow, -.2,-.93, .25,-.23, .24,.15, -.17,-.37);
-        plate(red, -.28,.57, -.46,.92, .05,.7, -.06,.52);
-        seam(INK,-.21,-.91,.19,-.23,.2,.19);
-        facet(joint,-.17,-.73,-.18,-.44,.1,-.21);
-        facet(red,-.13,-.61,-.13,-.5,-.02,-.38);
-        seam('#fff8d9',-.25,.45,-.23,-.93);
-        plate(red,-.24,.48,.04,.64,.23,.55,.06,.41,-.23,.24);
-        bearing(.015,.46,.12,steel);
-        seam(shadow,-.15,.04,.12,.22,.23,.21);
+        // The feather's central spar doubles as the shield receiver.
+        plate(steel,-.38,.62,.11,.88,.43,.55,.37,-.38,-.29,-1.36,-.17,-.6);
+        plate(ivory,-.38,.63,.01,.82,.32,.55,.28,-.4,-.34,-1.3,-.27,-.43);
+        facet(shadow,-.28,-1.14,.21,-.46,-.14,-.35);
+        plate(red,-.35,.48,-.56,.99,.13,.71,.21,.43);
+        seam(light,-.45,.87,-.1,.67);
+        bearing(.02,.555,.114,steel);
+        channel(m.dice.shield,-.015,-.035);
+        plate(red,-.29,-.45,.24,-.48,-.26,-.85,-.19,-.61);
+        seam(INK,-.26,-1.02,.19,-.57);
         if(m.kit==='armour'){
-          plate(steel,-.21,-.92,.3,-.29,.29,.54,.43,.31,.39,-.34,-.12,-1.04);
-          seam(light,.345,.23,.33,-.29,-.07,-.86);
+          plate(steel,.24,.55,.44,.34,.4,-.42,-.27,-1.36,.28,-.34);
+          seam(light,.34,.24,.33,-.32);
         }
-        const g = loaded(m.dice.shield);
-        g.forEach((d,i) => cube(d,0,.32-i*.46,.43));
         mark('shield',0,.11);
       });
     },
@@ -546,13 +619,10 @@ function magpie() {
         disc(0,0,.12,INK,0);
         disc(0,0,.062,amber,0);
         c.restore();
-        for(let i=0;i<3;i++) seam(steel,-.16,-.27-i*.17,.13,-.35-i*.17);
-        plate(ivory,-.29,-.13,-.21,.08,.19,.1,.28,-.12,.14,-.33,-.22,-.29);
-        plate(red,-.27,-.29,.19,-.31,.12,-.48,-.24,-.39);
-        bearing(0,-.055,.108,steel);
-        seam(red,-.18,-.83,.17,-.89);
-        barrelSleeve(m,0,-1.18,0);
-        loaded(m.dice.cannon).forEach((d,i) => cube(d,0,-.74+i*.45,.43));
+        plate(ivory,-.35,-.04,-.22,.13,.24,.11,.36,-.12,.28,-.92,.16,-1.08,-.26,-.99);
+        channel(m.dice.cannon,0,-.51);
+        plate(red,-.32,-.1,-.27,.09,.21,.12,.29,-.05,.12,-.01,-.17,-.02);
+        barrelSleeve(m,0,-1.34,0);
         mark('muzzle',0,-1.4);
         mark('cannon',0,-.52);
       }));
@@ -572,13 +642,8 @@ function magpie() {
           seam(INK,-.05,-1.17,-.06,-1.35);
           plate(ivory,-.16,.1,.26,-.04,.31,-.88,.19,-1.13,-.19,-1.1,-.32,-.2);
           facet(shadow,-.16,.06,-.28,-.21,-.17,-1.07,-.1,-.98);
-          // Recess the receiver between two curved recovery jaws.
-          plate(joint,-.18,-.16,.21,-.2,.23,-.95,-.15,-1);
-          plate(red,-.29,-.19,-.18,-.11,-.135,-.79,-.04,-1.01,-.18,-1.04,-.27,-.72);
-          facet(steel,-.08,-.32,.1,-.38,.1,-.69,-.07,-.83);
-          seam(light,-.03,-.41,.01,-.59,-.04,-.69);
-          facet(red,.14,-.2,.21,-.23,.21,-.77,.13,-.58);
-          seam(INK,-.21,-.34,-.16,-.99,.18,-1.04);
+          plate(red,-.36,-.19,-.18,-.07,-.16,-1.04,-.31,-.89);
+          channel(m.dice.fist,0,-.585);
           for(let i=0;i<3;i++) seam('#8d96a2',-.095+i*.083,-1.16,-.1+i*.083,-1.29);
           facet('#715e62',-.29,-.22,-.17,-1.08,.18,-1.12,.13,-1.19,-.23,-1.13);
           seam(ivory,.22,-.09,.283,-.85);
@@ -587,7 +652,6 @@ function magpie() {
           bearing(0,-.025,.118,steel);
           drillTip(m,-1.35);
           if (m.big) die(c,0,-1.18,m.big.s,m.big.v,'gold');
-          else loaded(m.dice.fist).forEach((d,i) => cube(d,0,-.34-i*.45,.43));
           mark('fist',0,-1.34);
         });
       });
@@ -608,14 +672,14 @@ function spark() {
     disc(x,y,r*.22,lit?'#eaffff':carbon,0);
     ink([[x-r*.76,y+r*.2],[x-r*.48,y+r*.6],[x,y+r*.77]],.018,trim);
   }
-  function rail(list,y) {
-    for(let i=0;i<2;i++) {
-      const h=y-i*.43;
-      part(box(-.205,h-.2,.41,.4),carbon,.07);
-      seam(violet,-.14,h-.12,-.14,h+.1,-.07,h+.15,.11,h+.15);
-      facet(arc,-.055,h+.08,.071,h+.08,.002,h-.08);
-      if(list[i])cube(list[i],0,h,.4);
+  function coil(dice) {
+    // Twin windings run under the glove and the induction barrel.
+    part(box(-.278,-1.13,.556,.995),carbon,.155);
+    for(let side of [-1,1]) {
+      seam(arc,side*.274,-.34,side*.3,-.59,side*.269,-.88);
+      facet(goldShade,side*.25,-.49,side*.34,-.63,side*.25,-.72);
     }
+    for(let i=0;i<2;i++)socket(seated(dice,i),0,-.38-i*.48,.484,'rotor');
   }
   return rig({
     l1:.83,l2:1.04,foot:.19,stance:.48,
@@ -650,7 +714,7 @@ function spark() {
       const charge=p.life?arc:steel;
       // The capacitor rides a two-link boom. Its inner hub holds the
       // shield dice even while the unit folds it forward to block.
-      const a=p.shield, x=-.88+2.23*a, y=.83+.52*Math.sin(PI*a);
+      const a=p.shield, x=-1.1+2.45*a, y=.83+.52*Math.sin(PI*a);
       const ex=(x-.31)/2, ey=.39-.19*Math.sin(PI*a);
       bar(-.31,.9,ex,ey,.18,steel);
       bar(ex,ey,x,y,.14,carbon);
@@ -665,10 +729,13 @@ function spark() {
           facet(trim,-.22,.68,-.14,.765,.16,.74,.04,.7);
           facet(goldShade,-.16,.6,.24,.64,.21,.57);
         });
-        turbine(0,0,.37,p.life);
-        if(p.life)beacon(0,0,.39,arc);
+        // Two opposing cells rotate around the capacitor bearing.
+        at(0,0,-.16+a*.55,()=>{
+          part(box(-.286,-.574,.572,1.148),violet,.22);
+          for(let i=0;i<2;i++)socket(seated(m.dice.shield,i),0,.299-i*.598,.51,'rotor');
+          turbine(0,0,.082,p.life);
+        });
         mark('shield',0,0);
-        if(a>0||loaded(m.dice.shield).length)rail(loaded(m.dice.shield),.22);
       });
       part([[-.42,.14],[-.29,.86],[.31,1.03],[.29,.23],[.12,-.2],[-.26,-.17]],carbon,.125);
       for(let j=0;j<3;j++)seam(violet,-.24,.22+j*.11,.14,.16+j*.11,.27,.26+j*.11);
@@ -707,12 +774,12 @@ function spark() {
       at(0,-.71,p.foreLx,()=>{
         bar(0,0,0,-.95,.26,violet);
         at(0,p.gun,0,()=>{
-          part([[-.31,.09],[.24,.11],[.32,-.24],[.24,-1.04],[.12,-1.16],[-.26,-1.02]],gold,.1);
-          rail(loaded(m.dice.cannon),-.28);
-          part(box(-.23,-1.24,.46,.25),carbon,.055);
-          for(let i=0;i<3;i++)part(box(-.21,-1.08-.07*i,.42,.035),arc,.01);
-          barrelSleeve(m,0,-1.03,0);
-          mark('muzzle',0,-1.25);mark('cannon',0,-.5);
+          part([[-.3,.09],[.24,.11],[.38,-.31],[.32,-1.1],[.12,-1.27],[-.34,-1.12],[-.38,-.3]],gold,.1);
+          coil(m.dice.cannon);
+          part(box(-.258,-1.39,.516,.27),carbon,.055);
+          for(let i=0;i<3;i++)part(box(-.233,-1.19-.075*i,.466,.042),arc,.01);
+          barrelSleeve(m,0,-1.47,0);
+          mark('muzzle',0,-1.4);mark('cannon',0,-.63);
         });
         turbine(0,0,.16,p.life);
       });
@@ -727,13 +794,13 @@ function spark() {
           part([[-.3,.06],[.28,.12],[.39,-.42],[.25,-1.03],[-.27,-1.07],[-.4,-.48]],gold,.15);
           facet(goldShade,-.36,-.42,-.2,-.25,-.21,-.93,-.27,-.99);
           seam(trim,.26,-.11,.33,-.42,.25,-.78);
-          part(box(-.29,-1.26,.58,.36),carbon,.1);
-          for(let j=0;j<3;j++)part(box(-.24+j*.16,-1.3,.15,.24),violet,.04);
-          seam(arc,-.24,-1,.24,-1);
-          drillTip(m,-1.26);
-          if(m.big)die(c,0,-1.12,m.big.s,m.big.v,'gold');
-          else rail(loaded(m.dice.fist),-.29);
-          mark('fist',0,-1.29);
+          coil(m.dice.fist);
+          part(box(-.29,-1.33,.58,.24),carbon,.07);
+          for(let j=0;j<3;j++)part(box(-.24+j*.16,-1.4,.15,.24),violet,.04);
+          seam(arc,-.24,-1.14,.24,-1.14);
+          drillTip(m,-1.4);
+          if(m.big)die(c,0,-1.26,m.big.s,m.big.v,'gold');
+          mark('fist',0,-1.4);
         });
         turbine(0,0,.15,p.life);
       });
@@ -745,6 +812,16 @@ function spark() {
 
 function anvil(player=false) {
   const blue = '#406773', navy = '#253f4a', edge = '#849da0';
+  function cassette(dice,x,y,across=false) {
+    at(x,y,across?-PI/2:0,()=>{
+      part(box(-.284,-.534,.568,1.068),navy,.085);
+      for(const side of [-1,1]){
+        seam(edge,.251*side,.42,.251*side,-.42);
+        facet(ivory,-.192,.49*side,.191,.49*side,.139,.438*side,-.139,.438*side);
+      }
+      for(let i=0;i<2;i++)socket(seated(dice,i),0,.223-i*.446,.44,'steel',!player);
+    });
+  }
   return rig({
     l1: .83, l2: .94, foot: .23, stance: .39,
     sx: -.49, farX: .62, sy: 1.22, hx: .42, hy: 1.57, reach: 3.45,
@@ -816,7 +893,7 @@ function anvil(player=false) {
       seam(ivory,.21,1.36,.98,1.26,.77,.68);
       // A trunnion rises from the rear of the cuirass. Only the barrel
       // recoils, leaving the feed block seated above the shoulder.
-      const rounds=loaded(m.dice[player?'cannon':'gun']);
+      const rounds=m.dice[player?'cannon':'gun'] || [];
       plate(navy,-1.03,.97,-1.07,1.89,-.73,2.14,-.21,1.87,-.12,1.44,-.43,1.03);
       plate(blue,-1.08,1.27,-1.03,1.83,-.81,2.02,-.33,1.67,-.57,1.34);
       seam(edge,-1,1.45,-.96,1.79,-.83,1.89);
@@ -834,12 +911,13 @@ function anvil(player=false) {
           barrelSleeve(m,1.13,0,-PI/2);
           mark('muzzle',1.43,0);
         });
-        plate(navy,-.6,.18,-.42,.35,.28,.33,.49,.18,.48,-.18,.21,-.34,-.44,-.34,-.6,-.18);
-        plate(blue,-.52,.18,-.4,.29,.23,.27,.37,.14,.31,-.13,-.38,-.16);
-        seam(edge,-.44,.2,-.37,.24,.18,.225);
-        for(let j=0;j<4;j++)seam(INK,-.34+j*.138,.106,-.265+j*.138,-.069);
-        facet(amber,.22,.09,.33,.11,.295,-.045,.2,-.066);
-        pack(rounds,-.04,0,[.46,.34],player?'me':'foe');
+        plate(navy,-.73,.21,-.57,.38,.31,.38,.52,.18,.52,-.18,.28,-.37,-.58,-.37,-.73,-.21);
+        plate(blue,-.69,.22,-.55,.34,.32,.34,.42,.2,-.58,.2);
+        facet(amber,-.706,.2,-.62,.26,-.62,-.26,-.706,-.16);
+        if(rounds.length>2) {
+          part(box(-.665,-.416,1.05,.832),navy,.11);
+          magazine(rounds,-.14,0,.98,.774,'steel',.44);
+        } else cassette(rounds,-.12,0,true);
         mark('cannon',0,0);
       });
     },
@@ -891,18 +969,13 @@ function anvil(player=false) {
           seam(edge,-.32,-.18,-.36,-.77,-.29,-1.03);
           seam(INK,.31,-.26,.31,-.9);
           bearing(0,-.01,.114,amber);
-          for(let j=0;j<3;j++) {
-            part(box(-.28,-.36-j*.215,.55,.14),blue,.025);
-            seam(edge,-.21,-.26-j*.215,.17,-.26-j*.215);
-          }
-          const dice = loaded(m.dice[player ? "fist" : "arm"]);
+          const dice=m.dice[player?'fist':'arm'] || [];
           drillTip(m,-1.55);
           if(m.big) die(c,0,-1.27,m.big.s,m.big.v,'gold');
-          else if (dice.length <= 2) {
-            dice.forEach((d,i) => cube(d,0,-.45-i*.44,.415,player?'me':'foe'));
-          } else {
-            pack(dice,0,-.61,[.44,.32]);
-          }
+          else if (dice.length>2) {
+            part(box(-.4,-1.084,.8,.985),navy,.09);
+            magazine(dice,0,-.596,.756,.92,'steel',.42);
+          } else cassette(dice,0,-.574);
           mark('fist',0,-1.58);
         });
       });
@@ -932,19 +1005,16 @@ function anvil(player=false) {
         for(let i=0;i<3;i++) seam(INK,-.096,-.6-i*.085,.19,-.6-i*.085);
         seam('#fff7d8',.29,1.08,.397,.93,.397,-.76);
         facet(amber,.002,-.85,.112,-.85,.055,-1.035);
-        part(box(-.18,-.32,.44,.68),navy,.04);
-        bearing(.04,.02,.197,amber);
+        plate(navy,-.29,.49,.055,.75,.39,.51,.39,-.5,.055,-.77,-.29,-.5);
         for(const side of [-1,1]){
-          const y=side*.8;
-          seam(edge,-.14,y,.05,y+.12*side,.235,y);
-          disc(-.11,y,.034,steel);disc(.21,y,.034,steel);
+          seam(edge,-.236,.48*side,.055,.65*side,.32,.48*side);
+          bearing(.055,.814*side,.109,amber);
         }
         if(m.kit==='armour'){
           for(let i=0;i<4;i++)part(box(.21,.48-i*.38,.19,.34),steel,.035);
           seam('#ffb657',.32,.78,.32,-.61);
         }
-        const wall = loaded(m.dice[player ? "shield" : "wall"]);
-        wall.forEach((d,i)=>cube(d,.055,((wall.length-1)/2-i)*.45,.42,player?'me':'foe'));
+        cassette(m.dice[player?'shield':'wall'] || [],.055,0);
         mark('shield',.055,0);
       });
     },
@@ -1001,13 +1071,34 @@ function invader(kind) {
       disc(.27,y,.29,joint);
       disc(.32,y,.18,lens);
       beacon(.33,y,.57,lens);
-      at(.37-p.gun,1.37,0,()=>{
-        if(loaded(m.dice.gun).length||p.gun){
-          plate(joint,-.43,.29,.14,.34,1.05,.13,.9,-.18,.03,-.31,-.4,-.23);
-          seam(edge,.3,.19,1,.1);
-          pack(loaded(m.dice.gun),.12,.02,[.46,.34]);
+      // A dorsal launcher straddles the back ridge, clear of the eye and guard.
+      at(-.76-p.gun,1.98,0,()=>{
+        const rounds=m.dice.gun || [];
+        if(rounds.length || p.gun){
+          bar(.24,-.61,-.075,-.14,.21,steel);
+          bearing(.11,-.42,.135,lens);
+          plate(joint,-.73,.06,-.48,.35,.33,.34,.81,.13,1.62,.1,1.55,-.08,.45,-.09,.19,-.34,-.45,-.34);
+          plate(shell,-.76,.02,-.46,.37,.3,.35,.72,.14,.32,-.29,-.48,-.33);
+          facet(edge,-.62,.16,-.43,.31,.26,.3,.51,.19,-.45,.22);
+          for(const side of [-1,1]){
+            plate(shell,.48,.08*side,.74,.238*side,1.71,.084*side,.93,.038*side);
+            seam(edge,.7,.168*side,1.45,.082*side);
+          }
+          seam(lens,.99,0,1.54,0);
+          if(rounds.length===1){
+            for(const side of [-1,1]) {
+              const x=-.04+side*.3;
+              seam(edge,x+side*.065,.15,x,0,x+side*.065,-.15);
+              seam(INK,x+side*.15,.115,x+side*.09,0,x+side*.15,-.115);
+            }
+          }
+          if(rounds.length>2){
+            plate(shell,-.686,.04,-.48,.462,.32,.456,.568,.15,.462,-.36,.16,-.48,-.48,-.438);
+            seam(edge,-.52,.338,-.436,.41,.26,.403);
+          }
+          magazine(rounds,-.04,.005,.96,rounds.length>2 ? .748 : .5,'seed',.472);
         }
-        mark('muzzle',1,0);
+        mark('muzzle',1.65,0);
       });
     },
     head(){
@@ -1022,21 +1113,63 @@ function invader(kind) {
       at(0,-.85,p.foreRx,()=>{
         bar(0,0,0,-.95-p.fist,.22,steel);
         at(0,-p.fist,0,()=>{
-          plate(shell,-.3,0,.28,-.01,.41,-.63,.17,-1.31,-.18,-1.12,-.43,-.49);
-          facet(edge,.25,-.09,.37,-.62,.18,-1.25,.12,-.6);
-          for(const side of [-1,1])at(side*.24,-1.02,side*.31,()=>blade(.67));
-          pack(loaded(m.dice.arm),0,-.6,[.45,.33]);
+          const strike=m.dice.arm || [];
+          // Recess the amber cells between two load-bearing mandibles.
+          plate(joint,-.22,.015,.24,.015,.456,-.352,.425,-.91,.21,-1.26,-.26,-1.24,-.458,-.77,-.43,-.28);
+          for(const side of [-1,1]){
+            at(side*.27,-1.085,side*(needle ? .22 : .36),()=>blade(needle ? .83 : .67));
+            plate(shell,side*.16,.055,side*.35,-.045,side*.535,-.48,side*.423,-.97,side*.275,-1.02,side*.354,-.51);
+            facet(edge,side*.286,-.012,side*.49,-.49,side*.412,-.69,side*.38,-.39);
+            seam(lens,side*.423,-.59,side*.36,-.894);
+          }
+          if(strike.length===1){
+            for(const dir of [-1,1]){
+              const y=-.57+dir*.32;
+              facet(shell,-.31,y+dir*.18,0,y,.31,y+dir*.18,.15,y+dir*.24,-.15,y+dir*.24);
+              seam(edge,-.21,y+dir*.17,0,y+dir*.067,.21,y+dir*.17);
+            }
+          }
+          if(strike.length>2)magazine(strike,0,-.576,.792,.928,'seed',.39);
+          else if(strike.length)magazine(strike,0,-.57,.565,.938,'seed',.531);
+          else bearing(0,-.57,.235,lens);
           mark('fist',0,-1.58);
         });
       });
     },
     front(p,m,mark){
-      const wall=loaded(m.dice.wall);
-      at(1.06+.38*p.guardArm,.49+.16*p.guardArm,0,()=>{
+      const wall=m.dice.wall || [];
+      at(1.055+.455*p.guardArm,.44+.16*p.guardArm,0,()=>{
         if(wall.length){
-          plate(joint,-.33,.77,0,1.21,.33,.72,.29,-.66,0,-1,-.36,-.52);
-          seam(edge,.06,1.03,.24,.69,.22,-.64);
-          pack(wall,0,.04,[.46,.4]);
+          // The guard grows from the chest on an articulated rib.
+          bar(-.58,-.132,-.31,.083,.13,joint);
+          bearing(-.56,-.117,.083,edge);
+          const span=collector ? .54 : needle ? .385 : .48;
+          plate(joint,-.34,.69,0,1.015,.353,.63,.33,-.55,0,-.994,-.334,-.58);
+          for(const side of [-1,1]){
+            plate(shell,0,.916,side*span,.574,side*(span-.05),-.59,0,-.98,side*.29,-.492,side*.29,.502);
+            seam(edge,side*.08,.794,side*(span-.042),.543,side*(span-.072),-.32);
+            if(kind==='clasp'){
+              plate(shell,side*.32,.27,side*.68,.72,side*.45,-.24,side*.32,-.46);
+              seam(edge,side*.36,.15,side*.579,.493);
+            }else if(siphon){
+              bar(side*.39,-.34,side*.45,.27,.088,steel);
+              seam(edge,side*.39,-.32,side*.45,.25);
+            }else if(collector){
+              for(const y of [-.34,0,.34]){
+                plate(shell,side*.35,y+.11,side*.611,y+.208,side*.493,y-.11,side*.38,y-.16);
+                seam(edge,side*.4,y+.074,side*.55,y+.14);
+              }
+            }
+          }
+          seam(lens,-.145,.593,0,.693,.145,.593);
+          seam(lens,-.132,-.563,0,-.692,.132,-.563);
+          if(wall.length===1){
+            for(const side of [-1,1]){
+              facet(shell,-.208,side*.55,0,side*.644,.209,side*.55,0,side*.27);
+              seam(edge,-.14,side*.437,0,side*.34,.14,side*.437);
+            }
+          }
+          magazine(wall,0,.012,.56,1.024,'seed',.52);
         }
         mark('shield',0,0);
       });

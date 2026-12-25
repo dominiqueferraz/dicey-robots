@@ -37,7 +37,11 @@ class Speech extends CustomPainter {
       tip,
     );
     canvas.drawPath(bubble.shift(const Offset(0, 2)), Paint()..color = line);
-    canvas.drawPath(bubble, Paint()..color = fill);
+    canvas.drawPath(bubble, Paint()..color = line);
+    canvas.save();
+    canvas.clipPath(bubble);
+    canvas.drawRect(Rect.fromLTWH(0, 0, w, 32), Paint()..color = fill);
+    canvas.restore();
     canvas.drawPath(
       bubble,
       Paint()
@@ -100,6 +104,7 @@ enum Part {
   gear,
   close,
   die,
+  resonance,
   minus,
   plus,
   lock,
@@ -108,7 +113,15 @@ enum Part {
 }
 
 Part comboPart(Finish f) => switch (f) {
-  Finish.three => Part.jab,
+  Finish.ones => Part.plus,
+  Finish.twos => Part.guard,
+  Finish.threes => Part.gear,
+  Finish.fours => Part.fist,
+  Finish.fives => Part.cannon,
+  Finish.sixes => Part.strike,
+  Finish.large => Part.stun,
+  Finish.chance => Part.die,
+  Finish.three || Finish.triple => Part.jab,
   Finish.straight => Part.rail,
   Finish.house => Part.bash,
   Finish.four => Part.hammer,
@@ -243,6 +256,10 @@ class _Stencil extends CustomPainter {
         }
       case Part.stun:
         bolt();
+      case Part.resonance:
+        for (final (i, h) in [8, 18, 28, 18, 8].indexed) {
+          rect(2.0 + i * 6, 16 - h / 2, 4, h.toDouble());
+        }
       case Part.die:
         polygon([2, 8, 16, 1, 30, 8, 16, 15]);
         polygon([2, 11, 14, 18, 14, 31, 2, 24]);
@@ -449,9 +466,99 @@ class Crest extends CustomPainter {
   bool shouldRepaint(Crest old) => old.accent != accent;
 }
 
+/// The filled end sits beside the name. The preview recedes from the centre.
+class HullGauge extends CustomPainter {
+  const HullGauge(this.value, this.maximum, this.change, this.tint, this.right);
+
+  static const slices = 10;
+  final int value, maximum, change;
+  final Color tint;
+  final bool right;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    canvas.save();
+    if (right) {
+      canvas.translate(w, 0);
+      canvas.scale(-1, 1);
+    }
+    Path shell(double inset) {
+      final r = w - inset, b = h - inset;
+      final cut = 6 - inset * .5;
+      return Path()
+        ..moveTo(inset, inset + cut)
+        ..lineTo(inset + cut, inset)
+        ..lineTo(r - cut, inset)
+        ..lineTo(r, inset + cut)
+        ..lineTo(r, b - cut)
+        ..lineTo(r - cut, b)
+        ..lineTo(inset + cut, b)
+        ..lineTo(inset, b - cut)
+        ..close();
+    }
+
+    final bounds = Offset.zero & size;
+    canvas.drawPath(shell(.5), _metal(bounds, const [bezel, _void, bezel]));
+    canvas.drawPath(shell(.5), _stroke(_void, 1));
+    canvas.drawPath(shell(1.5), Paint()..color = _void);
+    canvas.clipPath(shell(3));
+    final gap = w < 105 ? 1.0 : 2.0;
+    final step = (w - 6 + gap) / slices;
+    final after = (value - change).clamp(0, maximum);
+    final paint = Paint();
+    final cells = Path();
+    for (var i = 0; i < slices; i++) {
+      cells.addRect(Rect.fromLTWH(3 + i * step, 3, step - gap, h - 6));
+    }
+    canvas.clipPath(cells);
+    canvas.drawRect(bounds, paint..color = const Color(0xff304447));
+    void fill(int hp, Color color) {
+      final fraction = hp * slices / maximum;
+      final full = fraction.floor();
+      final x = 3 + full * step + (fraction - full) * (step - gap);
+      canvas.drawRect(Rect.fromLTWH(0, 0, x, h), paint..color = color);
+    }
+
+    fill(
+      math.max(value, after),
+      change < 0 ? phosphor : const Color(0xffffefcf),
+    );
+    fill(math.min(value, after), tint);
+    canvas.drawRect(
+      bounds,
+      _metal(bounds, const [
+        Color(0x38ffffff),
+        Color(0x00ffffff),
+        Color(0x00000000),
+        Color(0x33000000),
+      ]),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, 4, w, 2),
+      paint..color = const Color(0x52ffffff),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, h - 6, w, 3),
+      paint..color = const Color(0x30000000),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(HullGauge old) =>
+      old.value != value ||
+      old.maximum != maximum ||
+      old.change != change ||
+      old.tint != tint ||
+      old.right != right;
+}
+
 class Trigger extends CustomPainter {
-  const Trigger(this.color, {required this.mirrored});
-  static const depth = 4.0;
+  const Trigger(this.color, {required this.mirrored}) : symmetric = false;
+  const Trigger.center(this.color) : mirrored = false, symmetric = true;
+  final bool symmetric;
+  static const depth = 0.0;
   final bool mirrored;
   final Color color;
   @override
@@ -461,19 +568,18 @@ class Trigger extends CustomPainter {
       c.translate(w, 0);
       c.scale(-1, 1);
     }
+    final top = symmetric ? 12.0 : 5.0;
+    final bottom = symmetric ? 8.0 : 5.0;
     final shape = Path()
       ..moveTo(0, 12)
       ..lineTo(12, 0)
-      ..lineTo(w - 14, 0)
-      ..lineTo(w, h - 12)
-      ..lineTo(w, h)
+      ..lineTo(w - top, 0)
+      ..lineTo(w, top)
+      ..lineTo(w, h - bottom)
+      ..lineTo(w - bottom, h)
       ..lineTo(8, h)
       ..lineTo(0, h - 8)
       ..close();
-    c.drawPath(
-      shape.shift(const Offset(0, depth)),
-      Paint()..color = Color.alphaBlend(const Color(0x73000000), color),
-    );
     c.drawPath(
       shape,
       _metal(shape.getBounds(), [
@@ -485,72 +591,28 @@ class Trigger extends CustomPainter {
     c.drawPath(shape, _stroke(_void, 2));
     c.drawLine(
       const Offset(13, 2),
-      Offset(w - 15, 2),
+      Offset(w - top - 1, 2),
       _stroke(const Color(0x62ffffff), 2),
     );
   }
 
   @override
   bool shouldRepaint(Trigger old) =>
-      old.color != color || old.mirrored != mirrored;
+      old.color != color ||
+      old.mirrored != mirrored ||
+      old.symmetric != symmetric;
 }
 
 class Wing extends CustomPainter {
   const Wing();
   @override
   void paint(Canvas c, Size size) {
-    final w = size.width, h = size.height;
-    final plate = Path()
-      ..moveTo(0, 0)
-      ..lineTo(w * .15, 0)
-      ..lineTo(w * .18, 4)
-      ..lineTo(w * .82, 4)
-      ..lineTo(w * .85, 0)
-      ..lineTo(w, 0)
-      ..lineTo(w, 41)
-      ..lineTo(w - 21, 41)
-      ..lineTo(w - 34, 52)
-      ..lineTo(34, 52)
-      ..lineTo(21, 41)
-      ..lineTo(0, 41)
-      ..close();
+    final w = size.width;
     c.drawRect(
       Offset.zero & size,
-      _metal(Offset.zero & size, const [_void, Color(0xff2c4342), field]),
+      _metal(Offset.zero & size, const [displayGlass, field]),
     );
-    c.drawPath(plate.shift(const Offset(0, 3)), Paint()..color = _void);
-    c.drawPath(
-      plate,
-      _metal(plate.getBounds(), const [
-        Color(0xfffff4dc),
-        sand,
-        Color(0xffb6afa8),
-      ]),
-    );
-    for (final mirror in [false, true]) {
-      c.save();
-      if (mirror) {
-        c.translate(w, 0);
-        c.scale(-1, 1);
-      }
-      for (int i = 0; i < 3; i++) {
-        c.drawLine(
-          Offset(16 + i * 7, 1),
-          Offset(8 + i * 7, 14),
-          _stroke(const Color(0xffdb572d), 4),
-        );
-      }
-      c.drawPath(
-        Path()
-          ..moveTo(0, 45)
-          ..lineTo(14, 45)
-          ..lineTo(8, h - 72)
-          ..lineTo(0, h - 62)
-          ..close(),
-        Paint()..color = const Color(0xff75859c),
-      );
-      c.restore();
-    }
+    c.drawLine(Offset.zero, Offset(w, 0), _stroke(bezel, 2));
   }
 
   @override

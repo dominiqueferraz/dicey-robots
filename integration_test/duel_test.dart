@@ -33,7 +33,7 @@ void main() {
     await tester.pump();
     expect(fight.preview.deal, 6);
     final bubble = find.byKey(const ValueKey('magpie-bubble'));
-    for (final caption in ['Cannon', '6', '0']) {
+    for (final caption in ['6', '0']) {
       expect(
         find.descendant(of: bubble, matching: find.text(caption)),
         findsOneWidget,
@@ -81,9 +81,9 @@ void main() {
     await tester.pump();
     await tester.tap(shield);
     await tester.pump();
-    expect(find.text('Full house'), findsOneWidget);
-    expect(find.text('3 of a kind'), findsOneWidget);
-    expect(readyPatterns, findsNWidgets(2));
+    expect(find.text('Full House'), findsOneWidget);
+    expect(find.text('3 of a Kind'), findsOneWidget);
+    expect(readyPatterns, findsOneWidget);
     await tester.tap(find.byKey(const ValueKey(Finish.three)));
     await tester.pump();
     expect(fight.active, Finish.three);

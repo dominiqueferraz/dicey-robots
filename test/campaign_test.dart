@@ -29,7 +29,7 @@ void play(Fight f) {
     }
     final r = f.preview, h = f.hp, e = f.foe;
     f.commit();
-    expect((f.hp, f.foe), (h - r.take, e - r.deal));
+    expect((f.hp, f.foe), (h + r.repair - r.take, e - r.deal));
     expect(Fight.restore(f.save()).save(), f.save());
   }
 }
@@ -85,10 +85,10 @@ void main() {
             }
           }
           if (plan.enemy == Enemy.collector && plan.turn == 2) {
-            await button('Entrench');
+            await press(find.byTooltip('Entrench'));
             await button('Preview Entrench');
-            await button('Undo power');
-            await button('Entrench');
+            await press(find.byTooltip('Undo power'));
+            await press(find.byTooltip('Entrench'));
             await button('Preview Entrench');
             expect(Campaign.restore(saved).fight!.powered, true);
           }
@@ -142,7 +142,7 @@ void main() {
               : [Bay.cannon, Bay.cannon, Bay.shield, Bay.fist, Bay.shield])[i],
         );
       }
-      expect((b.preview.deal, b.preview.take), defensive ? (18, 0) : (24, 3));
+      expect((b.preview.deal, b.preview.take), defensive ? (21, 0) : (26, 2));
       b.commit();
       expect(b.dice.map((d) => d.value), [5, 2, 3, 4, 5]);
     }
@@ -215,6 +215,31 @@ void main() {
   });
   for (final u in Chassis.values) {
     for (final route in [Enemy.clasp, Enemy.siphon]) {
+      test(
+        '${u.title} clears ${route.title} and Collector with recovered routines',
+        () {
+          final c = Campaign()
+            ..select(u)
+            ..begin(Enemy.needle);
+          play(c.fight!);
+          c.victory();
+          expect(c.swap(4, Finish.chance), isTrue);
+          c.begin(route, retry: true);
+          play(c.fight!);
+          expect(c.fight!.used, contains(Finish.chance));
+          c.victory();
+          c.recover(Kit.light);
+          expect(
+            c.swap(3, route == Enemy.clasp ? Finish.fours : Finish.sixes),
+            isTrue,
+          );
+          final resumed = Campaign.restore(c.save())
+            ..begin(Enemy.collector, retry: true);
+          play(resumed.fight!);
+          resumed.victory();
+          expect(resumed.cleared, isTrue);
+        },
+      );
       test('${u.title} through ${route.title}, refit, resume and clear', () {
         final c = Campaign()
           ..select(u)

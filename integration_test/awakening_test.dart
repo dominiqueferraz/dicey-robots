@@ -3,6 +3,7 @@ import 'package:dicey_robots/campaign.dart';
 import 'package:dicey_robots/main.dart';
 import 'package:dicey_robots/fight.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show TabBarView;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -60,15 +61,29 @@ void main() {
       )),
       3,
     );
+    await press(find.text('Ram  /  Mortar  /  Wall'));
+    await press(find.text('Combos'));
+    expect(find.text('Brace'), findsOneWidget);
+    await press(find.byTooltip('Close'));
+    await tester.longPress(find.byKey(const ValueKey('inspect-anvil')));
+    await tester.pumpAndSettle();
+    expect(find.text('Reinforced'), findsOneWidget);
+    expect(find.text(Chassis.anvil.trait), findsNWidgets(2));
+    await press(find.byTooltip('Close'));
     await press(find.text('Wake Anvil'));
     await press(find.text('Protect the hangar'));
     final arena = await waitReady();
     await checkLocation("hangar");
     expect(find.text('Tap the 6 to block 6 damage'), findsOneWidget);
+    await press(find.byTooltip('Entrench'));
+    await press(find.text('Preview Entrench'));
+    expect(campaign.fight!.powered, isTrue);
+    await press(find.byTooltip('Undo power'));
+    expect(campaign.fight!.available, isTrue);
     await press(
       find.byWidgetPredicate((w) => w is Cube && w.size > 30 && w.value == 6),
     );
-    expect(find.text('Tap Shield to block 6 damage'), findsOneWidget);
+    expect(find.text('Tap Wall to block 6 damage'), findsOneWidget);
     await press(find.byKey(const ValueKey(Bay.shield)));
     expect(campaign.fight!.preview.take, 0);
     await press(find.text('Attack'));
@@ -81,7 +96,7 @@ void main() {
     final resumed = Campaign.restore(save);
     expect(resumed.fight!.hp, 85);
     expect(resumed.fight!.move().name, 'Scan');
-    expect(find.text('Scan'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Scan 0')), findsOneWidget);
 
     for (final (enemy, place) in [
       (Enemy.clasp, 'shaft'),
@@ -144,5 +159,60 @@ void main() {
       expect(c.fight!.foe, Enemy.collector.hull - expected.deal);
       expect(c.fight!.hp, unit.hull - expected.take);
     }
+  });
+
+  testWidgets('Spark fires overlapping combos in one attack', (tester) async {
+    final c = Campaign()
+      ..select(Chassis.spark)
+      ..begin(Enemy.collector);
+    c.fight!.dice = [
+      Die(3, bay: Bay.fist),
+      Die(3, bay: Bay.fist),
+      Die(5, bay: Bay.cannon),
+      Die(5, bay: Bay.cannon),
+      Die(3, bay: Bay.shield),
+    ];
+    await tester.pumpWidget(ChapterApp(state: c, save: (_) {}));
+    final arena = tester.state<ArenaState>(find.byType(Arena));
+    for (int i = 0; i < 120 && !arena.ready; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(arena.ready, isTrue);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const ValueKey('forecast-house')), findsOneWidget);
+    expect(find.byKey(const ValueKey('forecast-three')), findsOneWidget);
+    final before = c.save();
+    await tester.longPress(find.byKey(const ValueKey('inspect-spark')));
+    await tester.pumpAndSettle();
+    await tester.fling(find.byType(TabBarView), const Offset(-320, 0), 850);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('skip it this turn'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(c.save(), before);
+    expect(find.byKey(const ValueKey('status-Resonance')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey(Finish.house)));
+    await tester.pumpAndSettle();
+    expect(c.fight!.preview.take, 6);
+    await tester.tap(find.byKey(const ValueKey(Finish.house)));
+    await tester.pumpAndSettle();
+    await arena.controller.runJavaScript(
+      "const played=[]; const announce=ui.call; ui.call = name => {if(name) played.push(name); announce(name)}",
+    );
+    await tester.tap(find.text('Attack'));
+    await tester.pump();
+    arena.speedUp();
+    for (int i = 0; i < 180 && arena.playback != null; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(arena.playback, isNull);
+    expect(
+      await arena.controller.runJavaScriptReturningResult(
+        "Number(played.join(',')==='Polarity,Surge')",
+      ),
+      1,
+    );
+    expect(c.fight!.used, {Finish.three, Finish.house});
+    expect((c.fight!.foe, c.fight!.hp), (67, 50));
   });
 }

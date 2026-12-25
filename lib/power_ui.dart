@@ -1,89 +1,98 @@
 part of 'main.dart';
 
-extension _ChapterBoard on _BoardState {
-  String get hint {
-    if (busy) return 'Resolving turn';
-    if (lesson != null) return lesson!.tip;
-    if (s.enemy != Enemy.collector) {
-      return s.rerolls < 2
-          ? 'Loaded and held dice stay'
-          : s.turn == 0
-          ? 'Select a die   →   tune with − or +'
-          : 'Hold   →   Reroll the rest';
-    }
-    if (s.move().name == 'Drop') return 'Next cycle  +3 attack';
-    if (s.resonance) return 'Pair   +2 damage';
-    if (s.entrenched) return 'Excess   +${s.excess} damage';
-    if (s.unit == Chassis.anvil) return 'Reserve   ${s.carry} block';
-    return s.kit.title;
-  }
+typedef _BubbleStatus = ({String name, Widget icon, int? bonus});
 
-  Widget chapterStrip() => Container(
-    height: 39,
-    color: ink,
-    padding: const EdgeInsets.symmetric(horizontal: 10),
-    child: Row(
-      children: [
-        if (lesson != null) ...[
-          MechIcon(
-            lesson!.forecast
-                ? Part.up
-                : lesson!.attack
-                ? Part.advance
-                : switch (lesson!.bay) {
-                    Bay.fist => Part.fist,
-                    Bay.shield => Part.shield,
-                    Bay.cannon => Part.cannon,
-                    null => Part.die,
-                  },
-            tint: gold,
-            size: 22,
-          ),
-          const SizedBox(width: 8),
-        ],
-        Expanded(
-          child: Semantics(
-            liveRegion: lesson != null,
-            child: label(hint, color: lesson == null ? cyan : gold, size: 15),
-          ),
+extension _ChapterBoard on _BoardState {
+  List<_BubbleStatus> get robotStatus => [
+    if (s.resonance)
+      (
+        name: 'Resonance',
+        icon: const MechIcon(Part.resonance, size: 16, tint: gold),
+        bonus: 2,
+      ),
+    if (s.carry > 0)
+      (
+        name: 'Shield',
+        icon: const MechIcon(Part.guard, size: 17),
+        bonus: s.carry,
+      ),
+    if (s.powered)
+      (
+        name: s.unit.core,
+        icon: const MechIcon(Part.drive, size: 17),
+        bonus: s.entrenched ? s.excess : null,
+      ),
+  ];
+
+  Widget coreButton() {
+    final name = s.spent
+        ? 'Core spent'
+        : s.powered
+        ? 'Undo power'
+        : s.unit.core;
+    return IconButton(
+      tooltip: name,
+      padding: EdgeInsets.zero,
+      style: IconButton.styleFrom(shape: const RoundedRectangleBorder()),
+      onPressed: busy || !s.available || dragging != null
+          ? null
+          : () {
+              if (s.powered) {
+                change(s.undo);
+              } else {
+                powerPicker();
+              }
+            },
+      icon: CustomPaint(
+        painter: Trigger.center(
+          s.spent
+              ? bezel
+              : s.powered
+              ? phosphor
+              : gold,
         ),
-        if (s.enemy == Enemy.collector) ...[
-          const SizedBox(width: 8),
-          if (s.spent)
-            label('Core spent', color: mist)
-          else
-            tap(
-              s.powered ? 'Undo power' : s.unit.core,
-              () {
-                if (busy) return;
-                if (s.powered) {
-                  change(s.undo);
-                } else {
-                  powerPicker();
-                }
-              },
-              Container(
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                decoration: box(gold),
-                child: label(
-                  s.powered ? 'Undo power' : s.unit.core,
-                  color: ink,
-                ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (s.spent || s.powered)
+                    Icon(
+                      s.spent ? Icons.lock_outline_rounded : Icons.undo_rounded,
+                      color: s.spent ? cream : ink,
+                      size: 21,
+                    )
+                  else
+                    const MechIcon(Part.drive, size: 21),
+                  const SizedBox(width: 3),
+                  label(
+                    s.spent
+                        ? 'Spent'
+                        : s.powered
+                        ? 'Undo'
+                        : 'Power',
+                    big: true,
+                    size: 21,
+                    color: s.spent ? cream : ink,
+                  ),
+                ],
               ),
             ),
-        ],
-      ],
-    ),
-  );
+          ),
+        ),
+      ),
+    );
+  }
+
   void powerPicker() {
     int? from;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: ink,
+      isScrollControlled: true,
       builder: (sheet) => StatefulBuilder(
         builder: (context, refresh) {
           bool usable(int i) {
@@ -113,8 +122,8 @@ extension _ChapterBoard on _BoardState {
           }
 
           return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(22),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -154,7 +163,7 @@ extension _ChapterBoard on _BoardState {
                                     label(
                                       s.dice[i].bay == null
                                           ? 'Hand'
-                                          : weaponName(s.dice[i].bay!),
+                                          : s.weaponName(s.dice[i].bay!),
                                     ),
                                   ],
                                 ),

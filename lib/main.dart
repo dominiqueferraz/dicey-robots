@@ -14,6 +14,8 @@ import 'needle_tutorial.dart';
 part 'chapter_ui.dart';
 part 'home.dart';
 part 'power_ui.dart';
+part 'robot_profile.dart';
+part 'routines.dart';
 
 const ink = Color(0xff101e20),
     panel = Color(0xff30484a),
@@ -130,13 +132,20 @@ class Board extends StatefulWidget {
     this.abandon,
     this.prefs,
     this.home,
+    this.returnToChapter,
   });
   final VoidCallback? advance, retry, refit, abandon;
   final GameApp config;
   final SharedPreferences? prefs;
-  final VoidCallback? home;
+  final VoidCallback? home, returnToChapter;
   @override
   State<Board> createState() => _BoardState();
+}
+
+extension _ComboHelp on Fight {
+  String get comboHelp => canChain
+      ? 'Spark fires all gold combos together.'
+      : 'One combo per turn. Tap another match to switch.';
 }
 
 class _BoardState extends State<Board> {
@@ -209,17 +218,15 @@ class _BoardState extends State<Board> {
 
   void choose(Finish f) {
     if (s.used.contains(f)) {
-      say('${f.title} already used this fight.');
+      say('${s.combo(f).title} already used this fight.');
       return;
     }
     if (!s.patterns.containsKey(f)) {
-      say('${f.need} — ${f.effect}');
+      say('${s.need(f)} — ${s.combo(f).effect}');
       return;
     }
     change(() {
-      s.hold = s.active == f;
-      s.choice = s.hold ? null : f;
-      if (s.hold) note = 'Saved for later.';
+      s.toggleCombo(f);
     });
   }
 
@@ -305,75 +312,103 @@ class _BoardState extends State<Board> {
     Color color,
     bool right,
   ) {
-    final items = [
-      Expanded(
-        child: Align(
-          alignment: right ? Alignment.centerRight : Alignment.centerLeft,
-          child: label(name, big: true, size: 23, color: cream),
-        ),
-      ),
-      Flexible(
-        child: Align(
-          alignment: right ? Alignment.centerLeft : Alignment.centerRight,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                label('$value', big: true, size: 22, color: cream),
-                if (damage > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: label(
-                      '−$damage',
-                      big: true,
-                      size: 13,
-                      color: const Color(0xffffa078),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ];
-    return Expanded(
-      child: Column(
+    final number = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
         mainAxisSize: MainAxisSize.min,
+        spacing: 4,
         children: [
-          SizedBox(
-            height: 26,
-            child: Row(children: right ? items.reversed.toList() : items),
-          ),
-          const SizedBox(height: 6),
-          Semantics(
-            label: '$name health $value of $maximum',
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                height: 13,
-                padding: const EdgeInsets.all(2),
-                decoration: box(ink, radius: 7),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    for (final (amount, tint) in [
-                      (value, Colors.white),
-                      (value - damage, color),
-                    ])
-                      FractionallySizedBox(
-                        alignment: right
-                            ? Alignment.centerRight
-                            : Alignment.centerLeft,
-                        widthFactor: amount / maximum,
-                        child: ColoredBox(color: tint),
-                      ),
-                  ],
+          label('$value', big: true, size: 21),
+          if (damage != 0)
+            label(
+              damage > 0 ? '−$damage' : '+${-damage}',
+              big: true,
+              size: 15,
+              color: damage > 0 ? const Color(0xffffa078) : cyan,
+            ),
+        ],
+      ),
+    );
+    return Expanded(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 260;
+          final direction = right ? TextDirection.rtl : TextDirection.ltr;
+          final nameWidth = wide
+              ? min(108.0, constraints.maxWidth * .30)
+              : (constraints.maxWidth * .46).clamp(50.0, 78.0);
+          final style = DefaultTextStyle.of(context).style.merge(
+            TextStyle(
+              fontFamily: 'Big',
+              fontWeight: FontWeight.w900,
+              fontVariations: const [
+                FontVariation('wght', 900),
+                FontVariation('opsz', 72),
+              ],
+              fontSize: wide ? 24 : 20,
+              color: cream,
+              height: 1.1,
+            ),
+          );
+          // Give both names the same scale, even when only one needs shrinking.
+          final pair = TextPainter(
+            text: TextSpan(
+              text: '${s.unit.title}\n${s.enemy.title}',
+              style: style,
+            ),
+            textDirection: TextDirection.ltr,
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout();
+          final longest = pair.width.ceilToDouble() + 1;
+          pair.dispose();
+          final title = SizedBox(
+            width: nameWidth,
+            child: FittedBox(
+              alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+              fit: BoxFit.scaleDown,
+              child: SizedBox(
+                width: longest,
+                child: Text(
+                  name,
+                  style: style,
+                  softWrap: false,
+                  maxLines: 1,
+                  textAlign: right ? TextAlign.right : TextAlign.left,
                 ),
               ),
             ),
-          ),
-        ],
+          );
+          return Row(
+            textDirection: direction,
+            spacing: wide ? 8 : 5,
+            children: [
+              if (wide) ...[
+                title,
+                SizedBox(width: 62, child: number),
+              ] else
+                SizedBox(
+                  width: nameWidth,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: right
+                        ? CrossAxisAlignment.end
+                        : CrossAxisAlignment.start,
+                    children: [title, number],
+                  ),
+                ),
+              Expanded(
+                child: Semantics(
+                  label: '$name health $value of $maximum',
+                  child: CustomPaint(
+                    key: ValueKey('hp-$name'),
+                    size: const Size.fromHeight(30),
+                    painter: HullGauge(value, maximum, damage, color, right),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -421,18 +456,26 @@ class _BoardState extends State<Board> {
                 icon: const MechIcon(Part.drive),
                 label: label('Combo guide', size: 16),
               ),
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheet);
+                  showRobotProfile(context, s.unit, fight: s);
+                },
+                icon: const MechIcon(Part.gear),
+                label: label('${s.unit.title} profile', size: 16),
+              ),
               for (final (icon, tip) in [
                 if (s.enemy == Enemy.needle)
                   (
                     Part.shield,
-                    'Probe hits for 6. Shield with a 6 to block it all. Scan has no hit or guard. Load four consecutive faces across any parts for Rail shot.',
+                    'Block Probe with a 6 in ${s.weaponName(Bay.shield)}. Check Combos for your equipped patterns.',
                   ),
-                if (s.campaign)
-                  (Part.gear, '${s.unit.title} — ${s.unit.trait} ${s.kit.tip}'),
                 if (s.enemy == Enemy.collector)
+                  (Part.strike, 'After Drop, attacks gain 3 damage.'),
+                if (s.campaign)
                   (
                     Part.drive,
-                    '${s.unit.core} — ${s.unit.effect} Once per duel. Attack spends the charge. Editing dice cancels the preview. After Drop, attacks gain 3.',
+                    '${s.unit.core} — ${s.unit.effect} Tap the gold core once per fight. Attack spends it. Editing dice cancels the preview.',
                   ),
                 (
                   Part.strike,
@@ -440,7 +483,7 @@ class _BoardState extends State<Board> {
                 ),
                 (
                   Part.guard,
-                  'Teal shields show your block and ${s.enemy.title}’s guard. Guard reduces fist damage. You strike first.',
+                  'Teal shields show your block and ${s.enemy.title}’s guard. Guard reduces ${s.weaponName(Bay.fist)} damage. You strike first.',
                 ),
                 (
                   Part.die,
@@ -456,11 +499,11 @@ class _BoardState extends State<Board> {
                 ),
                 (
                   Part.rail,
-                  'Cannon needs ${s.kit == Kit.light ? 3 : 4} or higher and ignores guard. Shield blocks incoming damage.',
+                  '${s.weaponName(Bay.cannon)} needs ${s.kit == Kit.light ? 3 : 4} or higher and ignores guard. ${s.weaponName(Bay.shield)} blocks incoming damage.',
                 ),
                 (
                   Part.hammer,
-                  'White dice show loaded matches. Gray dice suggest what to add. Completed patterns expand. Teal means ready, gold means active. Tap a ready combo to switch or the active one to save it.',
+                  'White dice match loaded faces. Gray dice show what to add. ${s.comboHelp}',
                 ),
                 (
                   Part.jab,
@@ -511,11 +554,9 @@ class _BoardState extends State<Board> {
     );
   }
 
-  Widget weapon(Bay bay, double size) =>
-      CustomPaint(size: Size(size * 1.25, size), painter: WeaponArt(bay));
-
   Widget callout(bool left, Result r, Size area) {
-    final m = s.move(), f = r.finish;
+    final m = s.move();
+    final active = s.activeCombos;
     final head = anchors[left ? 0 : 1];
     final width = min(150.0, area.width / 2 - 17);
     final x = (head.dx * area.width - width / 2).clamp(
@@ -523,49 +564,89 @@ class _BoardState extends State<Board> {
       left ? area.width / 2 - width - 4 : area.width - width - 9,
     );
     final tail = head.dx * area.width - x;
+    final stun = active.any((f) => s.combo(f).stuns);
     final effect = r.deal == s.foe
         ? 'KO'
-        : f?.cancels == true
+        : stun
         ? 'Stun'
-        : f == Finish.house
+        : active.any((f) => s.combo(f).blocks)
         ? 'Full block'
         : null;
     final weapons = Bay.values.where((bay) => s.slots(bay).isNotEmpty);
-    final title = left
-        ? (f?.title ??
-              (weapons.length == 1 ? weaponName(weapons.first) : s.unit.title))
-        : m.name;
+    final title = !left
+        ? m.name
+        : active.isNotEmpty
+        ? active.map((f) => s.combo(f).title).join(', ')
+        : weapons.length == 1
+        ? s.weaponName(weapons.first)
+        : s.unit.title;
     final hit = left ? r.deal : r.take, guard = left ? r.block : m.guard;
+    Widget moveIcon(Move move) {
+      if (move.name == 'Scan') {
+        return const Icon(Icons.radar, size: 20, color: cream);
+      }
+      return MechIcon(switch (moveAnimation(move)) {
+        'slam' => Part.hammer,
+        'cannon' => Part.cannon,
+        'brace' => Part.shield,
+        _ => Part.fist,
+      }, size: 21);
+    }
+
     final actionIcon = left
-        ? f != null
-              ? MechIcon(comboPart(f), size: 19)
-              : weapon(
-                  r.punch > 0
-                      ? Bay.fist
-                      : r.shot > 0
-                      ? Bay.cannon
-                      : Bay.shield,
-                  16,
-                )
+        ? MechIcon(
+            r.punch > 0
+                ? Part.fist
+                : r.shot > 0
+                ? Part.cannon
+                : Part.shield,
+            size: 21,
+          )
         : effect == 'KO'
         ? const MechIcon(Part.wreck, size: 19)
-        : f?.cancels == true
+        : stun
         ? const MechIcon(Part.stun, size: 19)
         : m.hit > 0 && r.take == 0
         ? const MechIcon(Part.bash, size: 19)
-        : m.name == 'Slam'
-        ? const MechIcon(Part.hammer, size: 19)
-        : weapon(
-            m.name == 'Cannon'
-                ? Bay.cannon
-                : m.hit == 0
-                ? Bay.shield
-                : Bay.fist,
-            16,
-          );
+        : moveIcon(m);
     final expanded = !left && showPlan;
     final next = s.move(1);
-    final height = expanded ? 89.0 : 62.0;
+    final statuses = left
+        ? robotStatus
+        : <_BubbleStatus>[
+            if (m.name == 'Drop')
+              (
+                name: 'Next cycle',
+                icon: const Icon(Icons.update_rounded, color: gold, size: 17),
+                bonus: 3,
+              ),
+          ];
+    final status = statuses
+        .map(
+          (item) =>
+              item.bonus == null ? item.name : '${item.name} +${item.bonus}',
+        )
+        .join(', ');
+    final height = expanded ? 94.0 : 68.0;
+
+    Widget total(Part icon, int amount) => Expanded(
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 3,
+            children: [
+              MechIcon(icon, size: 21),
+              label('$amount', big: true, size: 23, color: ink),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    // Keep the two outcomes in fixed columns. Individual bonuses already
+    // appear on the controls, so only repeat their symbols in slot order.
     final contents = CustomPaint(
       key: ValueKey(left ? 'magpie-bubble' : 'anvil-bubble'),
       painter: Speech(
@@ -573,41 +654,68 @@ class _BoardState extends State<Board> {
         left || lesson?.forecast == true ? gold : const Color(0xfff3e6c9),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 3, 8, 13),
+        padding: const EdgeInsets.fromLTRB(8, 1, 8, 11),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             SizedBox(
-              height: 20,
+              height: 31,
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  actionIcon,
-                  const SizedBox(width: 4),
-                  Flexible(child: label(title, color: ink, size: 15)),
-                  if (!left) ...[
-                    const SizedBox(width: 3),
-                    MechIcon(showPlan ? Part.up : Part.down, size: 14),
-                  ],
+                  total(Part.strike, hit),
+                  Container(
+                    width: 1,
+                    height: 17,
+                    color: const Color(0x55101e20),
+                  ),
+                  total(Part.guard, guard),
                 ],
               ),
             ),
             SizedBox(
-              height: 24,
+              height: 25,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
                   children: [
-                    const MechIcon(Part.strike, size: 20),
-                    const SizedBox(width: 3),
-                    if (expanded && m.hit != hit)
-                      label('${m.hit} → ', size: 16, color: ink),
-                    label('$hit', big: true, size: 21, color: ink),
-                    const SizedBox(width: 13),
-                    const MechIcon(Part.guard, size: 20),
-                    const SizedBox(width: 3),
-                    label('$guard', big: true, size: 21, color: ink),
+                    if (left && active.isNotEmpty)
+                      for (final f in s.deck.where(active.contains))
+                        MechIcon(
+                          comboPart(f),
+                          key: ValueKey('forecast-${f.name}'),
+                          size: 20,
+                        )
+                    else if (!left || weapons.isNotEmpty)
+                      actionIcon,
+                    if (expanded && m.hit != hit) ...[
+                      label('${m.hit}', size: 15),
+                      const Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 14,
+                        color: mist,
+                      ),
+                      label('$hit', size: 15),
+                    ],
+                    if (statuses.isNotEmpty && (!left || weapons.isNotEmpty))
+                      Container(width: 1, height: 14, color: bezel),
+                    for (final item in statuses)
+                      Row(
+                        key: ValueKey('status-${item.name}'),
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 2,
+                        children: [
+                          item.icon,
+                          if (item.bonus != null)
+                            label('+${item.bonus}', size: 14),
+                        ],
+                      ),
+                    if (!left)
+                      MechIcon(
+                        showPlan ? Part.up : Part.down,
+                        size: 14,
+                        tint: cream,
+                      ),
                   ],
                 ),
               ),
@@ -615,23 +723,22 @@ class _BoardState extends State<Board> {
             if (expanded)
               Container(
                 key: const ValueKey('forecast'),
-                height: 27,
-                margin: const EdgeInsets.symmetric(horizontal: 2),
+                height: 26,
                 decoration: const BoxDecoration(
-                  border: Border(top: BorderSide(color: Color(0xff98b4bb))),
+                  border: Border(top: BorderSide(color: bezel)),
                 ),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
                     children: [
-                      label(next.name, size: 15, color: ink),
-                      const SizedBox(width: 6),
+                      const MechIcon(Part.advance, size: 14, tint: mist),
+                      moveIcon(next),
                       const MechIcon(Part.strike, size: 17),
-                      label('${next.hit}', size: 16, color: ink),
-                      const SizedBox(width: 5),
+                      label('${next.hit}', size: 16),
                       const MechIcon(Part.guard, size: 17),
-                      label('${next.guard}', size: 16, color: ink),
+                      label('${next.guard}', size: 16),
                     ],
                   ),
                 ),
@@ -641,7 +748,7 @@ class _BoardState extends State<Board> {
       ),
     );
     final summary = left
-        ? '${s.unit.title} deals $hit and blocks $guard. ${effect ?? ""}'
+        ? '${s.unit.title} deals $hit and blocks $guard. ${r.repair > 0 ? 'Repairs ${r.repair} hull. ' : ''}${title == s.unit.title ? '' : '$title. '}${effect ?? ""}'
         : '${s.enemy.title} ${m.name} ${m.hit}, guard $guard. You take $hit. '
               '${expanded ? "Next ${next.name} ${next.hit}, guard ${next.guard}. " : ""}Toggle forecast';
     return Positioned(
@@ -650,7 +757,7 @@ class _BoardState extends State<Board> {
       width: width,
       height: height,
       child: TweenAnimationBuilder<double>(
-        key: ValueKey((left, hit, guard, title, effect)),
+        key: ValueKey((left, hit, guard, title, effect, status)),
         duration: Duration(
           milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 170,
         ),
@@ -664,12 +771,12 @@ class _BoardState extends State<Board> {
         child: left
             ? Semantics(
                 liveRegion: true,
-                label: summary,
+                label: status.isEmpty ? summary : '$summary $status',
                 excludeSemantics: true,
                 child: contents,
               )
             : tap(
-                summary,
+                status.isEmpty ? summary : '$summary $status',
                 () => setState(() => showPlan = !showPlan),
                 contents,
               ),
@@ -677,7 +784,7 @@ class _BoardState extends State<Board> {
     );
   }
 
-  Widget replacements(bool compact) {
+  Widget replacements(bool compact, bool short) {
     final queue = s.queue;
     return Semantics(
       key: const ValueKey('replacements'),
@@ -689,7 +796,15 @@ class _BoardState extends State<Board> {
           for (final v in queue)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Cube(v, compact ? 17 : 21, const Color(0xffcec8af)),
+              child: Cube(
+                v,
+                short
+                    ? 14
+                    : compact
+                    ? 17
+                    : 21,
+                const Color(0xffcec8af),
+              ),
             ),
         ],
       ),
@@ -743,7 +858,7 @@ class _BoardState extends State<Board> {
       feedback: Transform.scale(scale: 1.14, child: Cube(d.value, size, gold)),
       childWhenDragging: socket(size),
       child: tap(
-        'Die ${i + 1}, ${s.face(i)}, ${d.bay?.name ?? 'in hand'}${d.held ? ", held" : ""}${chosen ? ", selected" : ""}',
+        'Die ${i + 1}, ${s.face(i)}, ${d.bay == null ? 'in hand' : s.weaponName(d.bay!).toLowerCase()}${d.held ? ", held" : ""}${chosen ? ", selected" : ""}',
         () {
           if (d.bay != null) {
             put(i, null);
@@ -783,14 +898,9 @@ class _BoardState extends State<Board> {
     ),
   );
 
-  String weaponName(Bay b) => switch (b) {
-    Bay.fist => s.kit == Kit.drill ? 'Drill' : 'Fist',
-    Bay.cannon => s.kit == Kit.light ? 'Light' : 'Cannon',
-    Bay.shield => s.kit == Kit.armour ? 'Armour' : 'Shield',
-  };
-  Widget bay(Bay b, double size) {
+  Widget bay(Bay b, double size, bool tight) {
     final slots = s.slots(b).toList();
-    final title = weaponName(b);
+    final title = s.weaponName(b);
     final i = dragging ?? selected;
     final can = i != null && s.issue(i, b) == null;
     final requirement = b == Bay.cannon
@@ -838,7 +948,11 @@ class _BoardState extends State<Board> {
                     label: 'Load $detail',
                     excludeSemantics: true,
                     child: SizedBox(
-                      height: size < 38 ? 29 : 34,
+                      height: tight
+                          ? 19
+                          : size < 38
+                          ? 29
+                          : 34,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -848,7 +962,11 @@ class _BoardState extends State<Board> {
                               Bay.shield => Part.shield,
                               Bay.cannon => Part.cannon,
                             },
-                            size: size < 38 ? 19 : 23,
+                            size: tight
+                                ? 16
+                                : size < 38
+                                ? 19
+                                : 23,
                             tint: accent,
                           ),
                           const SizedBox(width: 3),
@@ -890,7 +1008,7 @@ class _BoardState extends State<Board> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 7),
+                  SizedBox(height: tight ? 2 : 7),
                 ],
               ),
             ),
@@ -928,17 +1046,17 @@ class _BoardState extends State<Board> {
                   ),
                 ],
               ),
-              const Text(
-                'Match loaded dice across weapons. Each combo works once per duel.',
-                style: TextStyle(color: mist, fontSize: 15),
+              Text(
+                '${s.comboHelp} Each combo fires once per fight.${s.campaign ? ' Swap in the hangar or between battles.' : ''}',
+                style: const TextStyle(color: mist, fontSize: 15),
               ),
               const SizedBox(height: 12),
-              for (final f in Finish.values)
+              for (final f in s.deck)
                 Builder(
                   builder: (_) {
                     final spent = s.used.contains(f),
                         ready = patterns.containsKey(f) && !spent,
-                        active = s.active == f;
+                        active = s.activeCombos.contains(f);
                     return ListTile(
                       leading: SizedBox(
                         width: 69,
@@ -950,6 +1068,7 @@ class _BoardState extends State<Board> {
                               f,
                               spent ? null : patterns[f],
                               spent ? const [] : s.loaded().toList(),
+                              signature: s.combo(f).faces,
                               active: active,
                               ready: ready,
                             ),
@@ -958,20 +1077,20 @@ class _BoardState extends State<Board> {
                       ),
                       contentPadding: EdgeInsets.zero,
                       title: Text(
-                        f.title,
+                        s.combo(f).title,
                         style: TextStyle(
                           color: ready ? gold : cream,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       subtitle: Text(
-                        '${f.need} — ${f.effect}',
+                        '${s.need(f)} — ${s.combo(f).effect}',
                         style: const TextStyle(color: mist),
                       ),
                       trailing: spent
                           ? label('Used', color: mist)
                           : ready
-                          ? label(active ? 'Save' : 'Use', color: gold)
+                          ? label(active ? 'Skip' : 'Use', color: gold)
                           : const MechIcon(Part.lock, size: 22),
                       onTap: ready
                           ? () {
@@ -1000,30 +1119,7 @@ class _BoardState extends State<Board> {
     ),
   );
 
-  Widget handTools(bool compact) {
-    final index = selected;
-    if (lesson != null && index == null && dragging == null && note.isEmpty) {
-      return label(
-        'Tap or drag. Tap loaded dice to undo.',
-        size: compact ? 13 : 15,
-        color: ink,
-      );
-    }
-    if (busy) return label('Tap to speed up', color: ink);
-    if (index == null || dragging != null) {
-      final hint = note.isNotEmpty
-          ? note
-          : dragging != null
-          ? 'Drop on a weapon'
-          : s.dice.every((d) => d.bay != null)
-          ? 'All dice loaded'
-          : s.rerolls == 0
-          ? 'Select a die to tune or load'
-          : !s.canReroll
-          ? 'All dice held'
-          : 'Select a die to hold, tune or load';
-      return label(hint, size: compact ? 14 : 16, color: ink);
-    }
+  Widget handTools(int index) {
     final held = s.dice[index].held;
     // Give all three actions the same hit height and visual baseline.
     // The tune counter stays put when Hold changes to Release.
@@ -1100,7 +1196,7 @@ class _BoardState extends State<Board> {
                 child: label(
                   note.isNotEmpty ? note : 'Tune  ${s.tunes}',
                   size: 16,
-                  color: ink,
+                  color: cream,
                 ),
               ),
             ),
@@ -1117,18 +1213,48 @@ class _BoardState extends State<Board> {
     Widget button(Color color, String title, {bool reroll = false}) =>
         CustomPaint(
           painter: Trigger(color, mirrored: !reroll),
-          child: buttonFace(
-            label(title, size: 23, big: true, color: reroll ? cream : ink),
-            depth: Trigger.depth,
-            side: compact ? 40 : 48,
-            leading: reroll
-                ? const Icon(Icons.refresh_rounded, size: 22, color: phosphor)
-                : null,
-            trailing: reroll
-                ? label('×${s.rerolls}', size: 17, color: phosphor)
-                : busy
-                ? null
-                : const MechIcon(Part.advance, size: 21, tint: ink),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 26,
+                      child: reroll
+                          ? const Icon(
+                              Icons.refresh_rounded,
+                              size: 21,
+                              color: phosphor,
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 4),
+                    label(
+                      title,
+                      size: compact ? 21 : 23,
+                      big: true,
+                      color: reroll ? cream : ink,
+                    ),
+                    const SizedBox(width: 4),
+                    SizedBox(
+                      width: 26,
+                      child: reroll
+                          ? label('×${s.rerolls}', size: 16, color: phosphor)
+                          : busy
+                          ? null
+                          : const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 23,
+                              color: ink,
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         );
     return SizedBox(
@@ -1137,6 +1263,7 @@ class _BoardState extends State<Board> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
+            flex: 5,
             child: Semantics(
               button: true,
               enabled: enabled,
@@ -1155,8 +1282,14 @@ class _BoardState extends State<Board> {
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          if (s.campaign) ...[
+            const SizedBox(width: 8),
+            Expanded(flex: 3, child: coreButton()),
+            const SizedBox(width: 8),
+          ] else
+            const SizedBox(width: 12),
           Expanded(
+            flex: 5,
             child: tap(
               busy
                   ? 'Tap to speed up'
@@ -1183,32 +1316,37 @@ class _BoardState extends State<Board> {
     );
   }
 
-  Widget combos(bool compact) {
+  Widget combos(bool compact, bool editing) {
     // Reserve the longest straight and the gap between the full house groups.
     // Keep all five touch targets stationary when a match becomes available.
-    const weights = {
-      Finish.three: 40,
-      Finish.straight: 50,
-      Finish.house: 52,
-      Finish.four: 45,
-      Finish.five: 50,
+    final weights = {
+      for (final f in s.deck)
+        f: switch (f) {
+          Finish.three || Finish.triple => 40,
+          Finish.house => 52,
+          Finish.four => 45,
+          _ => 50,
+        },
     };
     final total = weights.values.reduce((a, b) => a + b);
 
     final patterns = s.patterns..removeWhere((f, _) => s.used.contains(f));
-    final chosen = s.active;
+    final chosen = s.activeCombos;
+    final preferred = s.preferred;
     final loaded = s.loaded().toList();
     Widget module(Finish f, double dieSize) {
-      final match = patterns[f],
-          active = chosen == f,
+      final match = s.canChain || preferred == f ? patterns[f] : null,
+          active = chosen.contains(f),
           spent = s.used.contains(f);
       final ready = match != null;
       final state = spent
           ? 'Used'
           : active
-          ? 'Active, tap to save'
+          ? 'Active, tap to skip this turn'
           : ready
           ? 'Ready, tap to use'
+          : patterns.containsKey(f)
+          ? 'Tap to switch combo'
           : 'Show combos';
       final accent = active
           ? gold
@@ -1220,9 +1358,9 @@ class _BoardState extends State<Board> {
         child: KeyedSubtree(
           key: ValueKey(f),
           child: tap(
-            '${f.title}, ${f.need}, ${f.effect}. $state',
+            '${s.combo(f).title}, ${s.need(f)}, ${s.combo(f).effect}. $state',
             () {
-              if (ready || spent) {
+              if (patterns.containsKey(f) || spent) {
                 choose(f);
               } else {
                 finishers();
@@ -1231,7 +1369,9 @@ class _BoardState extends State<Board> {
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 2),
               key: active
-                  ? const ValueKey('active-combo')
+                  ? ValueKey(
+                      f == chosen.first ? 'active-combo' : 'active-${f.name}',
+                    )
                   : spent
                   ? ValueKey('spent-${f.name}')
                   : null,
@@ -1256,52 +1396,61 @@ class _BoardState extends State<Board> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    SizedBox(
-                      height: compact ? 28 : 39,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CustomPaint(
-                              painter: Crest(ready ? accent : null),
-                              child: Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: MechIcon(comboPart(f), size: 27),
-                              ),
-                            ),
-                            if (ready) const SizedBox(width: 4),
-                            if (ready)
-                              label('+${f.damage}', size: 20, color: accent),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    SizedBox(
-                      height: ready ? (compact ? 14 : 17) : (compact ? 28 : 35),
-                      child: Center(
-                        child: label(
-                          f.title,
-                          big: true,
-                          size: 16,
-                          color: active ? gold : cream,
-                        ),
-                      ),
-                    ),
-                    if (ready)
+                    if (!editing)
                       SizedBox(
-                        height: compact ? 14 : 18,
-                        child: label(f.need, size: 13, color: accent),
+                        height: compact ? 23 : 32,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CustomPaint(
+                                painter: Crest(ready ? accent : null),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(6),
+                                  child: MechIcon(comboPart(f), size: 27),
+                                ),
+                              ),
+                              if (ready) const SizedBox(width: 4),
+                              if (ready)
+                                label(
+                                  '+${s.bonus(f)}',
+                                  size: 20,
+                                  color: accent,
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
+                    if (!editing)
+                      SizedBox(
+                        height: compact ? 15 : 17,
+                        child: Center(
+                          child: label(
+                            s.combo(f).title,
+                            big: true,
+                            size: 16,
+                            color: active ? gold : cream,
+                          ),
+                        ),
+                      ),
+                    SizedBox(
+                      height: compact ? 13 : 17,
+                      child: label(s.need(f), size: 13, color: accent),
+                    ),
                     const SizedBox(height: 2),
                     SizedBox(
-                      height: dieSize,
+                      height: editing && compact ? min(10, dieSize) : dieSize,
                       child: DicePattern.preview(
                         f,
                         match,
-                        spent ? const [] : loaded,
-                        dieSize: dieSize,
+                        spent || (!ready && patterns.containsKey(f))
+                            ? const []
+                            : loaded,
+                        dieSize: editing && compact
+                            ? min(10, dieSize)
+                            : dieSize,
+                        signature: s.combo(f).faces,
                         active: active,
                         ready: ready,
                       ),
@@ -1318,19 +1467,19 @@ class _BoardState extends State<Board> {
     return IgnorePointer(
       ignoring: busy,
       child: SizedBox(
-        height: compact ? 92 : 114,
+        height: (compact ? 80.0 : 102.0) - (editing ? 48 : 0),
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: compact ? 5 : 8),
+          padding: EdgeInsets.symmetric(vertical: compact ? 2 : 4),
           child: LayoutBuilder(
             builder: (_, constraints) {
               // Ten weight units per die, with room for gutters and pip spacing.
               final dieSize = min(
-                compact ? 16.0 : 19.0,
+                compact ? 15.0 : 18.0,
                 constraints.maxWidth * 10 / total - (compact ? 3.3 : 4.1),
               );
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [for (final f in Finish.values) module(f, dieSize)],
+                children: [for (final f in s.deck) module(f, dieSize)],
               );
             },
           ),
@@ -1339,41 +1488,70 @@ class _BoardState extends State<Board> {
     );
   }
 
-  Widget controls(double width, bool compact) {
-    final size = min(compact ? 44.0 : 51.0, (width - 68) / 5);
-    final slot = min(compact ? 34.0 : 45.0, (width - 96) / 6);
+  Widget controls(double width, double budget) {
+    final editing = selected != null && dragging == null && !busy;
+    final compact = budget < 370;
+    final short = budget < 325;
+    final tight = budget < 290;
+    final size = min(
+      tight
+          ? 36.0
+          : short
+          ? 40.0
+          : compact
+          ? 44.0
+          : 51.0,
+      (width - 68) / 5,
+    );
+    final slot = min(
+      tight
+          ? 31.0
+          : compact
+          ? 34.0
+          : 45.0,
+      (width - 96) / 6,
+    );
     final loaded = s.dice.any((d) => d.bay != null);
     return CustomPaint(
-      painter: WeaponRail(slot + (slot < 38 ? 29 : 34) + (compact ? 8 : 16)),
+      painter: WeaponRail(
+        tight ? 48 : slot + (slot < 38 ? 29 : 34) + (compact ? 8 : 16),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
             padding: EdgeInsets.symmetric(
               horizontal: 12,
-              vertical: compact ? 4 : 8,
+              vertical: tight
+                  ? 0
+                  : compact
+                  ? 4
+                  : 8,
             ),
             child: IgnorePointer(
               ignoring: busy,
-              child: Row(children: [for (final b in Bay.values) bay(b, slot)]),
+              child: Row(
+                children: [for (final b in Bay.values) bay(b, slot, tight)],
+              ),
             ),
           ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 10),
-            child: combos(compact),
+            child: combos(compact, editing),
           ),
           CustomPaint(
             painter: const Wing(),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+              padding: EdgeInsets.fromLTRB(10, 0, 10, short ? 0 : 3),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SizedBox(
-                    height: 48,
-                    child: Center(child: handTools(compact)),
-                  ),
-                  SizedBox(height: compact ? 8 : 10),
+                  if (editing)
+                    SizedBox(
+                      height: 48,
+                      child: Center(child: handTools(selected!)),
+                    ),
+                  SizedBox(height: tight ? 5 : 8),
                   IgnorePointer(
                     ignoring: busy,
                     child: SizedBox(
@@ -1404,7 +1582,7 @@ class _BoardState extends State<Board> {
                                   die(i, size),
                                   if (s.dice[i].held)
                                     const Positioned(
-                                      bottom: -8,
+                                      bottom: -5,
                                       child: IgnorePointer(
                                         child: MechIcon(Part.lock, size: 19),
                                       ),
@@ -1415,9 +1593,27 @@ class _BoardState extends State<Board> {
                       ),
                     ),
                   ),
-                  SizedBox(height: compact ? 11 : 13),
-                  replacements(compact),
-                  SizedBox(height: compact ? 8 : 10),
+                  SizedBox(height: short ? 5 : 6),
+                  if (lesson != null || note.isNotEmpty && !editing)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            liveRegion: true,
+                            child: label(
+                              note.isNotEmpty && !editing ? note : lesson!.tip,
+                              color: gold,
+                              size: short ? 12 : 15,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        replacements(compact, short),
+                      ],
+                    )
+                  else
+                    replacements(compact, short),
+                  SizedBox(height: short ? 4 : 5),
                   actions(loaded, compact),
                 ],
               ),
@@ -1448,166 +1644,17 @@ class _BoardState extends State<Board> {
             color: field,
             child: SafeArea(
               top: false,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 660),
-                  child: LayoutBuilder(
-                    builder: (context, limits) {
-                      final compact =
-                          limits.maxHeight < (s.campaign ? 770 : 710);
-                      return Column(
-                        children: [
-                          Container(
-                            color: sky,
-                            padding: const EdgeInsets.fromLTRB(14, 4, 14, 5),
-                            child: Row(
-                              children: [
-                                health(
-                                  s.unit.title,
-                                  hp ?? s.hp,
-                                  s.maxHull,
-                                  busy || s.over ? 0 : r.take,
-                                  orange,
-                                  false,
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                  ),
-                                  child: IconButton(
-                                    tooltip: 'Guide and restart',
-                                    onPressed: busy ? null : guide,
-                                    icon: const MechIcon(Part.gear, size: 34),
-                                  ),
-                                ),
-                                health(
-                                  s.enemy.title,
-                                  foe ?? s.foe,
-                                  s.enemy.hull,
-                                  busy || s.over ? 0 : r.deal,
-                                  blue,
-                                  true,
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          Expanded(
-                            child: LayoutBuilder(
-                              builder: (context, viewport) => Stack(
-                                key: const ValueKey("arena"),
-                                fit: StackFit.expand,
-                                children: [
-                                  GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: busy ? speedUp : null,
-                                    child: ColoredBox(
-                                      color: sky,
-                                      child: SizedBox.expand(
-                                        child: widget.config.animate
-                                            ? Arena(
-                                                key: arena,
-                                                state: scene(s),
-                                                onAnchors: (points) => setState(
-                                                  () => anchors = points,
-                                                ),
-                                                onHealth: (a, b) {
-                                                  if (busy) {
-                                                    setState(() {
-                                                      hp = a;
-                                                      foe = b;
-                                                    });
-                                                  }
-                                                },
-                                              )
-                                            : null,
-                                      ),
-                                    ),
-                                  ),
-                                  if (!busy && !s.over) ...[
-                                    if (s.dice.any((d) => d.bay != null))
-                                      callout(true, r, viewport.biggest),
-                                    callout(false, r, viewport.biggest),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (s.campaign &&
-                              !s.over &&
-                              (s.enemy != Enemy.needle || tips))
-                            chapterStrip(),
-                          ColoredBox(
-                            color: field,
-                            child: Stack(
-                              children: [
-                                IgnorePointer(
-                                  ignoring: s.over,
-                                  child: controls(limits.maxWidth, compact),
-                                ),
-                                if (s.over)
-                                  Positioned.fill(
-                                    child: ColoredBox(
-                                      color: ink,
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(22),
-                                        child: Column(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            label(
-                                              s.foe == 0
-                                                  ? 'YOU WIN'
-                                                  : 'SCRAPPED',
-                                              size: 42,
-                                              big: true,
-                                              color: gold,
-                                            ),
-                                            const SizedBox(height: 12),
-                                            label(
-                                              'Duel ended in ${s.turn} turns',
-                                            ),
-                                            const SizedBox(height: 12),
-                                            if (!s.campaign)
-                                              action('FIGHT AGAIN', restart)
-                                            else ...[
-                                              if (s.hp == 0)
-                                                label(
-                                                  '${s.enemy.moves[(s.turn - 1) % s.enemy.moves.length].name}, lost ${s.lastLoss} hull',
-                                                ),
-                                              action(
-                                                s.hp == 0
-                                                    ? 'RETRY ${s.enemy.title.toUpperCase()}'
-                                                    : 'CONTINUE',
-                                                s.hp == 0
-                                                    ? widget.retry!
-                                                    : widget.advance!,
-                                              ),
-                                              if (s.hp == 0 &&
-                                                  widget.refit != null)
-                                                TextButton(
-                                                  onPressed: widget.refit,
-                                                  child: const Text('Refit'),
-                                                ),
-                                              TextButton(
-                                                onPressed: widget.abandon,
-                                                child: const Text(
-                                                  'Return to hangar',
-                                                ),
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
+              child: LayoutBuilder(
+                builder: (context, limits) => Column(
+                  children: [
+                    _header(r, limits.maxHeight < 630),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, playArea) =>
+                            _playArea(r, playArea.biggest),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1616,9 +1663,197 @@ class _BoardState extends State<Board> {
       ),
     );
   }
+
+  Widget _header(Result r, bool slimHeader) => Container(
+    color: sky,
+    padding: EdgeInsets.fromLTRB(
+      widget.returnToChapter == null ? 14 : 0,
+      slimHeader ? 0 : 4,
+      14,
+      slimHeader ? 0 : 5,
+    ),
+    child: Row(
+      children: [
+        if (widget.returnToChapter != null)
+          IconButton(
+            tooltip: 'Return to chapter',
+            onPressed: widget.returnToChapter,
+            icon: const Icon(Icons.arrow_back_rounded, color: cream, size: 26),
+          ),
+        health(
+          s.unit.title,
+          hp ?? s.hp,
+          s.maxHull,
+          busy || s.over ? 0 : r.take - r.repair,
+          orange,
+          false,
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: widget.returnToChapter == null ? 8 : 0,
+          ),
+          child: IconButton(
+            tooltip: 'Guide and restart',
+            onPressed: busy ? null : guide,
+            icon: const MechIcon(Part.gear, size: 34),
+          ),
+        ),
+        health(
+          s.enemy.title,
+          foe ?? s.foe,
+          s.enemy.hull,
+          busy || s.over ? 0 : r.deal,
+          const Color(0xff65b4aa),
+          true,
+        ),
+      ],
+    ),
+  );
+
+  Widget _playArea(Result r, Size size) {
+    // Measure after the header. The arena gets at least half of either axis.
+    final sideDeck = size.width >= 720 && size.aspectRatio >= 1.35;
+    final width = sideDeck
+        ? min(size.width / 2, size.height * 1.2)
+        : size.width;
+    final budget = sideDeck ? size.height : size.height / 2;
+    // Grow the entire deck together so the dice and hit targets grow with
+    // the sockets. Keep the WebView at native resolution across resizes.
+    final scale = min(
+      width / (sideDeck ? 380 : 560),
+      budget / 370,
+    ).clamp(1.0, 1.75);
+    final deckWidth = width / scale;
+    return Flex(
+      direction: sideDeck ? Axis.horizontal : Axis.vertical,
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, viewport) => _battlefield(r, viewport.biggest),
+          ),
+        ),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: budget),
+          child: Stack(
+            children: [
+              IgnorePointer(
+                ignoring: s.over,
+                child: SizedBox(
+                  width: width,
+                  child: FittedBox(
+                    child: SizedBox(
+                      width: deckWidth,
+                      child: controls(deckWidth, budget),
+                    ),
+                  ),
+                ),
+              ),
+              if (s.over) _outcome(),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _battlefield(Result r, Size viewport) => Stack(
+    key: const ValueKey('arena'),
+    fit: StackFit.expand,
+    children: [
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: busy ? speedUp : null,
+        child: ColoredBox(
+          color: sky,
+          child: SizedBox.expand(
+            child: widget.config.animate
+                ? Arena(
+                    key: arena,
+                    state: scene(s, rightSlot),
+                    onInspect: busy || s.over
+                        ? null
+                        : (_) => showRobotProfile(context, s.unit, fight: s),
+                    onAnchors: (points) => setState(() => anchors = points),
+                    onHealth: (a, b) {
+                      if (busy) {
+                        setState(() {
+                          hp = a;
+                          foe = b;
+                        });
+                      }
+                    },
+                  )
+                : null,
+          ),
+        ),
+      ),
+      if (!busy && !s.over) ...[
+        if (robotStatus.isNotEmpty || s.dice.any((d) => d.bay != null))
+          callout(true, r, viewport),
+        callout(false, r, viewport),
+      ],
+    ],
+  );
+
+  Widget _outcome() => Positioned.fill(
+    child: ColoredBox(
+      color: ink,
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              label(
+                s.foe == 0 ? 'YOU WIN' : 'SCRAPPED',
+                size: 42,
+                big: true,
+                color: gold,
+              ),
+              const SizedBox(height: 12),
+              label('Duel ended in ${s.turn} turns'),
+              const SizedBox(height: 12),
+              if (!s.campaign)
+                action('FIGHT AGAIN', restart)
+              else ...[
+                if (s.hp == 0)
+                  label(
+                    '${s.enemy.moves[(s.turn - 1) % s.enemy.moves.length].name}, lost ${s.lastLoss} hull',
+                  ),
+                action(
+                  s.hp == 0
+                      ? 'RETRY ${s.enemy.title.toUpperCase()}'
+                      : 'CONTINUE',
+                  s.hp == 0 ? widget.retry! : widget.advance!,
+                ),
+                if (s.hp == 0 && widget.refit != null)
+                  TextButton(
+                    onPressed: widget.refit,
+                    child: const Text('Refit'),
+                  ),
+                TextButton(
+                  onPressed: widget.abandon,
+                  child: const Text('Return to hangar'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 const examples = <Finish, List<int>>{
+  Finish.ones: [1],
+  Finish.twos: [2],
+  Finish.threes: [3],
+  Finish.fours: [4],
+  Finish.fives: [5],
+  Finish.sixes: [6],
+  Finish.chance: [1, 3, 2, 6, 4],
+  Finish.large: [1, 2, 3, 4, 5],
+  Finish.triple: [2, 2, 2],
   Finish.three: [2, 2, 2],
   Finish.straight: [1, 2, 3, 4],
   Finish.house: [3, 3, 3, 1, 1],
@@ -1646,11 +1881,12 @@ class DicePattern extends StatelessWidget {
     List<int> loaded, {
     required bool active,
     required bool ready,
+    List<int>? signature,
     double dieSize = 12,
   }) {
     if (match != null || loaded.isEmpty) {
       return DicePattern(
-        match ?? examples[f]!,
+        match?.take(5).toList() ?? signature ?? examples[f]!,
         active: active,
         ready: ready,
         dieSize: dieSize,
@@ -1662,11 +1898,22 @@ class DicePattern extends StatelessWidget {
     }
     final face = counts.indexOf(counts.reduce(max));
     List<int> target;
-    if (f == Finish.straight) {
+    if (signature != null) {
+      target = signature;
+    } else if (f.face != null) {
+      target = examples[f]!;
+    } else if (f == Finish.chance) {
+      target = [...loaded.take(5), ...examples[f]!.skip(loaded.length)];
+    } else if (f == Finish.straight || f == Finish.large) {
+      final length = f == Finish.large ? 5 : 4;
       int score(int start) =>
-          counts.skip(start).take(4).where((n) => n > 0).length;
-      final first = [1, 2, 3].reduce((a, b) => score(a) >= score(b) ? a : b);
-      target = List.generate(4, (i) => first + i);
+          counts.skip(start).take(length).where((n) => n > 0).length;
+      final first = [
+        1,
+        2,
+        if (length == 4) 3,
+      ].reduce((a, b) => score(a) >= score(b) ? a : b);
+      target = List.generate(length, (i) => first + i);
     } else if (f == Finish.house) {
       final others = [
         for (int v = 1; v <= 6; v++)

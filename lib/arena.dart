@@ -7,7 +7,13 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import 'fight.dart';
 
-Map<String, dynamic> scene(Fight s) {
+String moveAnimation(Move m) => switch (m.name) {
+  'Lance' || 'Pierce' || 'Discharge' || 'Cannon' => 'cannon',
+  'Drop' || 'Shear' || 'Slam' => 'slam',
+  _ => m.hit == 0 ? 'brace' : 'punch',
+};
+
+Map<String, dynamic> scene(Fight s, Set<int> rightSlot) {
   final m = s.move();
   return {
     'unit': s.unit.name,
@@ -20,22 +26,19 @@ Map<String, dynamic> scene(Fight s) {
     'loads': {
       for (final b in Bay.values)
         b.name: [
-          for (final i in s.slots(b)) {'i': i, 'v': s.face(i)},
+          for (final i in s.slots(b))
+            {'i': i, 'v': s.face(i), 'seat': rightSlot.contains(i) ? 1 : 0},
           if (s.copy != null && s.dice[s.copy!].bay == b)
-            {'i': 5, 'v': s.face(s.copy!)},
+            {
+              'i': 5,
+              'v': s.face(s.copy!),
+              'seat': rightSlot.contains(s.copy!) ? 0 : 1,
+            },
         ],
     },
     'move': s.over
         ? null
-        : {
-            'id': switch (m.name) {
-              'Lance' || 'Pierce' || 'Discharge' || 'Cannon' => 'cannon',
-              'Drop' || 'Shear' || 'Slam' => 'slam',
-              _ => m.hit == 0 ? 'brace' : 'punch',
-            },
-            'hit': m.hit,
-            'guard': m.guard,
-          },
+        : {'id': moveAnimation(m), 'hit': m.hit, 'guard': m.guard},
   };
 }
 
@@ -45,10 +48,12 @@ class Arena extends StatefulWidget {
     required this.state,
     required this.onHealth,
     required this.onAnchors,
+    this.onInspect,
   });
   final Map<String, dynamic> state;
   final void Function(int, int) onHealth;
   final ValueChanged<List<Offset>> onAnchors;
+  final ValueChanged<Chassis>? onInspect;
   @override
   State<Arena> createState() => ArenaState();
 }
@@ -56,6 +61,7 @@ class Arena extends StatefulWidget {
 class ArenaState extends State<Arena> {
   final controller = WebViewController();
   bool ready = false;
+  Map<Chassis, Rect> targets = {};
   Completer<void>? playback;
   @override
   void initState() {
@@ -99,7 +105,19 @@ class ArenaState extends State<Arena> {
             playback = null;
           default:
             final data = jsonDecode(message.message);
-            if (data['anchors'] case final List points) {
+            if (data['targets'] case final List boxes) {
+              setState(
+                () => targets = {
+                  for (final box in boxes)
+                    Chassis.values.byName(box[0]): Rect.fromLTRB(
+                      box[1].toDouble(),
+                      box[2].toDouble(),
+                      box[3].toDouble(),
+                      box[4].toDouble(),
+                    ),
+                },
+              );
+            } else if (data['anchors'] case final List points) {
               widget.onAnchors([
                 for (final p in points)
                   Offset(p[0].toDouble(), p[1].toDouble()),
@@ -137,33 +155,38 @@ class ArenaState extends State<Arena> {
 
   Future<void> play(Fight fight) async {
     if (!ready) return;
-    final r = fight.preview, f = r.finish;
+    final r = fight.preview,
+        patterns = fight.patterns,
+        combos = fight.activeCombos;
     final result = {
+      'repair': r.repair,
       'punch': r.punch,
       'punchHit': r.punchHit,
       'shot': r.shot,
       'bonus':
           (fight.resonance ? 2 : 0) +
           (fight.entrenched ? fight.excess : 0) +
-          (fight.kit == Kit.light && r.shot > 0 ? 1 : 0),
+          fight.partBonus(Bay.cannon),
       'shield': r.shield,
       'take': r.take,
       'block': r.block,
       'guard': fight.move().guard,
       'move': widget.state['move'],
-      'cancelled': f?.cancels ?? false,
-      'fin': f == null
-          ? null
-          : {
-              'name': f.title,
-              'id': f.name,
-              'dmg': f.damage,
-              'wall': f == Finish.house,
-            },
+      'cancelled': combos.any((f) => fight.combo(f).stuns),
+      'combos': [
+        for (final f in combos)
+          {
+            'name': fight.combo(f).title,
+            'id': f.name,
+            'dmg': fight.damage(f),
+            'blocks': fight.combo(f).blocks,
+            'faces': patterns[f],
+          },
+      ],
     };
     final done = playback = Completer<void>();
     await controller.runJavaScript(
-      'void play(${jsonEncode(widget.state)},${jsonEncode(result)},${jsonEncode(fight.patterns[f] ?? [])})',
+      'void play(${jsonEncode(widget.state)},${jsonEncode(result)})',
     );
     await done.future;
   }
@@ -173,6 +196,35 @@ class ArenaState extends State<Arena> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      IgnorePointer(child: WebViewWidget(controller: controller));
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, bounds) {
+      final inspect = widget.onInspect;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(child: WebViewWidget(controller: controller)),
+          if (inspect != null)
+            for (final MapEntry(key: unit, value: rect) in targets.entries)
+              Positioned.fromRect(
+                rect: Rect.fromLTRB(
+                  rect.left * bounds.maxWidth,
+                  rect.top * bounds.maxHeight,
+                  rect.right * bounds.maxWidth,
+                  rect.bottom * bounds.maxHeight,
+                ),
+                child: Semantics(
+                  label: 'Inspect ${unit.title}',
+                  button: true,
+                  onTap: () => inspect(unit),
+                  child: GestureDetector(
+                    key: ValueKey('inspect-${unit.name}'),
+                    behavior: HitTestBehavior.opaque,
+                    onLongPress: () => inspect(unit),
+                  ),
+                ),
+              ),
+        ],
+      );
+    },
+  );
 }

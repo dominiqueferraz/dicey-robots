@@ -32,6 +32,15 @@ const ui={
 function resize(){
   yard.size();
   yard.draw();
+  // Use the same projected joints as the renderer, including rear hangar units.
+  const targets = cast.list.filter(m=>m.profile).map(m=>{
+    const joints=Object.values(m.spots).map(yard.toPage);
+    const x=joints.map(p=>p.x), y=joints.map(p=>p.y);
+    const pad=(Math.max(...y)-Math.min(...y))*.2;
+    return [m.profile,(Math.min(...x)-pad)/innerWidth,(Math.min(...y)-pad)/innerHeight,
+      (Math.max(...x)+pad)/innerWidth,(Math.max(...y)+pad*.25)/innerHeight];
+  });
+  Duel.postMessage(JSON.stringify({targets}));
   if(!battle)return;
   // Publish resting head positions once per viewport, never during idle bobbing.
   const unit = yard.toPage({x:1,y:0}).x-yard.toPage({x:0,y:0}).x;
@@ -82,6 +91,7 @@ document.addEventListener('visibilitychange',()=>{last=0});
 function display(state,reset){
   if(state.stage || !battle){
     me=Robots.chassis(state.unit);
+    me.profile=state.unit;
     me.kit=state.kit;
     me.maxHull=state.maxHull;
     foe=state.enemy==='duel'?Robots.anvil():Robots.invader(state.enemy);
@@ -98,7 +108,7 @@ function display(state,reset){
       if(state.enemy){
         me.x=-2.1;foe.x=2.1;foe.dir=-1;
       }else if(state.stage==='hangar'){
-        const others=['magpie','anvil','spark'].filter(n=>n!==state.unit).map(Robots.chassis);
+        const others=['magpie','anvil','spark'].filter(n=>n!==state.unit).map(name=>Object.assign(Robots.chassis(name),{profile:name}));
         others[0].x=-2.57;others[1].x=2.57;
         me.scale=state.unit==='anvil'?1.03:1.1;
         if(state.unit==='anvil')me.x=-.16;
@@ -123,10 +133,10 @@ function display(state,reset){
   battle.show(state.loads,state.move);
   yard.draw();
 }
-async function play(state,result,faces){
+async function play(state,result){
   Battle.fast(false);
   display(state,false);
-  try {await battle.play(result,state,faces)}
+  try {await battle.play(result,state)}
   finally {Battle.fast(false);Duel.postMessage('done')}
 }
 requestAnimationFrame(frame);

@@ -7,22 +7,125 @@ export 'encounters.dart';
 enum Bay { fist, cannon, shield }
 
 enum Finish {
-  three('Triple jab', '3 of a kind', 6),
+  three('Triple jab', '3 of a Kind', 6),
   straight('Rail shot', 'Straight (4+)', 12),
-  house('Shield bash', 'Full house', 10),
-  four('Hammerfall', '4 of a kind', 14),
-  five('Overdrive', '5 of a kind', 30);
+  house('Shield bash', 'Full House', 10),
+  four('Hammerfall', '4 of a Kind', 14),
+  five('Overdrive', '5 of a Kind', 30),
+  ones('Patch', 'Ones', 0, face: 1, rule: 'Repair 4 per 1 when damaged'),
+  twos('Barrier', 'Twos', 0, face: 2, rule: 'Block 4 per 2'),
+  threes('Rewire', 'Threes', 0, face: 3, rule: 'Gain 1 tune per 3 next turn'),
+  fours('Boost', 'Fours', 4, face: 4, rule: '+4 melee per 4 before guard'),
+  fives('Breach', 'Fives', 5, face: 5, rule: '+5 piercing damage per 5'),
+  sixes('Impact', 'Sixes', 6, face: 6, rule: '+6 damage per 6'),
+  triple('Flurry', '3 of a Kind', 8, rule: '+8 damage in three hits'),
+  large(
+    'Overload',
+    'Large Straight',
+    18,
+    rule: 'Five consecutive dice. +18 piercing damage and stun',
+  ),
+  chance(
+    'Gambit',
+    'Chance',
+    0,
+    rule: 'Add the sum of any five loaded dice as damage',
+  );
 
-  const Finish(this.title, this.need, this.damage);
+  static const starters = [three, straight, house, four, five];
+  final int? face;
+  final String? rule;
+  bool get support => this == ones || this == twos || this == threes;
+  static List<Finish> readDeck(dynamic names) {
+    if (names is! List || names.length != starters.length) return starters;
+    final result = values.where((f) => names.contains(f.name));
+    if (result.length != starters.length) return starters;
+    return [for (final name in names) values.byName(name)];
+  }
+
+  const Finish(this.title, this.need, this.damage, {this.face, this.rule});
   final String title, need;
   final int damage;
-  bool get cancels => this == four || this == five;
+}
+
+class Combo {
+  const Combo(
+    this.title,
+    this.damage, {
+    this.faces,
+    this.rule,
+    this.blocks = false,
+    this.stuns = false,
+  });
+  final String title;
+  final int damage;
+  final List<int>? faces;
+  final String? rule;
+  final bool blocks, stuns;
   String get effect =>
-      '+$damage damage${cancels
+      rule ??
+      '+$damage damage${stuns
           ? ' and stun'
-          : this == house
+          : blocks
           ? ' and full block'
           : ''}';
+}
+
+extension Starter on Chassis {
+  String patternName(Finish f) => f == Finish.straight
+      ? 'Small Straight'
+      : combo(f).faces?.join(' + ') ?? f.need;
+  String partName(Bay bay) => switch (this) {
+    Chassis.magpie => const ['Claw', 'Sling', 'Wing'],
+    Chassis.anvil => const ['Ram', 'Mortar', 'Wall'],
+    Chassis.spark => const ['Coil', 'Arc', 'Field'],
+  }[bay.index];
+
+  String equippedName(Bay bay, Kit kit) => switch ((bay, kit)) {
+    (Bay.fist, Kit.drill) => 'Drill',
+    (Bay.shield, Kit.armour) => 'Armour',
+    (Bay.cannon, Kit.light) => 'Light',
+    _ => partName(bay),
+  };
+
+  String get bonusTip => switch (this) {
+    Chassis.magpie => '+1 per part with consecutive dice',
+    Chassis.anvil => '+1 for each six',
+    Chassis.spark => '+1 per part with a pair',
+  };
+
+  int bonus(List<int> faces) => switch (this) {
+    Chassis.magpie =>
+      faces.length == 2 && (faces.first - faces.last).abs() == 1 ? 1 : 0,
+    Chassis.anvil => faces.where((v) => v == 6).length,
+    Chassis.spark => faces.length == 2 && faces.first == faces.last ? 1 : 0,
+  };
+
+  Combo combo(Finish f) => f.rule != null
+      ? Combo(f.title, f.damage, rule: f.rule, stuns: f == Finish.large)
+      : switch (this) {
+          Chassis.magpie => const [
+            Combo('Rake', 7, faces: [1, 3, 5]),
+            Combo('Slipstream', 14),
+            Combo('Feint', 9, blocks: true),
+            Combo('Dive', 16, stuns: true),
+            Combo('Skyfall', 28, stuns: true),
+          ],
+          Chassis.anvil => const [
+            Combo('Brace', 4, faces: [2, 4, 6], blocks: true),
+            Combo('Barrage', 11),
+            Combo('Bulwark', 13, blocks: true),
+            Combo('Quake', 15, stuns: true),
+            Combo('Siege', 32, stuns: true),
+          ],
+          Chassis.spark => const [
+            Combo('Surge', 6),
+            Combo('Flash', 12),
+            Combo('Polarity', 10, blocks: true),
+            Combo('Blackout', 14, stuns: true),
+            Combo('Nova', 30, stuns: true),
+          ],
+        }[f.index];
 }
 
 class Die {
@@ -37,6 +140,7 @@ class Die {
 
 typedef Result = ({
   int deal,
+  int repair,
   int take,
   int punch,
   int shot,
@@ -44,6 +148,7 @@ typedef Result = ({
   int shield,
   int punchHit,
   Finish? finish,
+  int comboCount,
 });
 
 class Fight {
@@ -52,7 +157,9 @@ class Fight {
     this.enemy = Enemy.duel,
     this.unit = Chassis.magpie,
     this.kit = Kit.standard,
-  }) : _rng = (seed ?? Random().nextInt(1 << 31)) & 0xffffffff {
+    List<Finish> deck = Finish.starters,
+  }) : deck = List.unmodifiable(enemy == Enemy.duel ? Finish.starters : deck),
+       _rng = (seed ?? Random().nextInt(1 << 31)) & 0xffffffff {
     hp = maxHull;
     foe = enemy.hull;
     dice = List.generate(5, (_) => _draw());
@@ -62,6 +169,8 @@ class Fight {
   int _rng;
   late int hp, foe;
   int turn = 0, carry = 0, lastLoss = 0;
+  final List<Finish> deck;
+  int extraTunes = 0;
   final Enemy enemy;
   final Chassis unit;
   final Kit kit;
@@ -70,7 +179,7 @@ class Fight {
   bool spent = false;
   int? source, target;
   bool get powered => source != null;
-  bool get available => enemy == Enemy.collector && !spent && !over;
+  bool get available => campaign && !spent && !over;
   bool get entrenched => powered && unit == Chassis.anvil;
   int face(int i) => dice[target == i ? source! : i].value;
   int? get copy => unit == Chassis.magpie ? source : null;
@@ -82,10 +191,8 @@ class Fight {
     }
   }
 
-  bool get resonance =>
-      campaign &&
-      unit == Chassis.spark &&
-      loaded().toSet().length < loaded().length;
+  bool get canChain => campaign && unit == Chassis.spark;
+  bool get resonance => canChain && loaded().toSet().length < loaded().length;
   bool activate(int from, [int? to]) {
     if (!available || powered || from < 0 || from >= 5) return false;
     final bay = dice[from].bay;
@@ -110,12 +217,39 @@ class Fight {
     source = target = null;
   }
 
+  Combo combo(Finish f) => campaign
+      ? unit.combo(f)
+      : Combo(
+          f.title,
+          f.damage,
+          blocks: f == Finish.house,
+          stuns: f == Finish.four || f == Finish.five,
+        );
+
+  String need(Finish f) => campaign ? unit.patternName(f) : f.need;
+
+  String weaponName(Bay bay) => campaign
+      ? unit.equippedName(bay, kit)
+      : const ['Fist', 'Cannon', 'Shield'][bay.index];
+
+  int partBonus(Bay bay) {
+    final faces = loaded(bay).toList();
+    if (faces.isEmpty) return 0;
+    if (bay == Bay.cannon && kit == Kit.light) return 1;
+    if (!campaign ||
+        bay == Bay.fist && kit == Kit.drill ||
+        bay == Bay.shield && kit == Kit.armour) {
+      return 0;
+    }
+    return unit.bonus(faces);
+  }
+
   int output(Bay bay) {
-    final total = loaded(bay).fold(0, (a, b) => a + b);
+    final total = loaded(bay).fold(0, (a, b) => a + b) + partBonus(bay);
     return switch (bay) {
       Bay.fist => total * (kit == Kit.drill ? 2 : 1),
       Bay.shield => total * (kit == Kit.armour ? 2 : 1) * (entrenched ? 2 : 1),
-      Bay.cannon => total + (total > 0 && kit == Kit.light ? 1 : 0),
+      Bay.cannon => total,
     };
   }
 
@@ -126,11 +260,19 @@ class Fight {
     _ => true,
   };
   int get reserveUsed => min(carry, move().hit);
-  int get excess => max(0, output(Bay.shield) + reserveUsed - move().hit);
+  int get excess => max(
+    0,
+    output(Bay.shield) +
+        reserveUsed +
+        (activeCombos.contains(Finish.twos) ? bonus(Finish.twos) : 0) -
+        move().hit,
+  );
 
   late List<Die> dice;
   final _pool = <int>[];
   final used = <Finish>{};
+  // Spark can reserve each overlapping combo separately for a later turn.
+  final reserved = <Finish>{};
   Finish? choice;
   bool hold = false;
   bool get over => hp == 0 || foe == 0;
@@ -195,6 +337,7 @@ class Fight {
   }
 
   int get tunes =>
+      extraTunes +
       (campaign && unit == Chassis.magpie ? 3 : 2) -
       dice.fold<int>(0, (n, d) => n + (d.value - d.base).abs());
   bool tune(int i, int delta) {
@@ -220,7 +363,7 @@ class Fight {
     if (!legal(bay, dice[i].value)) {
       if (bay != Bay.cannon) return 'Needs 1–3. Tune down or switch parts.';
       if (kit == Kit.light) return 'Light cannon needs 3–6.';
-      return 'Cannon needs 4–6. Tune up or switch weapons.';
+      return '${weaponName(bay)} needs 4–6. Tune up or switch weapons.';
     }
     return null;
   }
@@ -239,9 +382,23 @@ class Fight {
       counts[value]++;
     }
     final out = <Finish, List<int>>{};
+    // Lower priority than the chassis finishers for single-combo robots.
+    final rolls = loaded().toList()..sort((a, b) => b.compareTo(a));
+    if (rolls.length >= 5) out[Finish.chance] = rolls.take(5).toList();
+    for (final f in deck) {
+      final v = f.face;
+      if (f == Finish.ones && hp == maxHull) continue;
+      if (v != null && counts[v] > 0) out[f] = List.filled(counts[v], v);
+    }
     final most = counts.reduce(max);
     final face = counts.indexOf(most);
-    if (most >= 3) out[Finish.three] = List.filled(3, face);
+    final signature = combo(Finish.three).faces;
+    if (signature != null) {
+      if (signature.every((v) => counts[v] > 0)) out[Finish.three] = signature;
+    } else if (most >= 3) {
+      out[Finish.three] = List.filled(3, face);
+    }
+    if (most >= 3) out[Finish.triple] = List.filled(3, face);
     var run = <int>[];
     for (int v = 1; v <= 6; v++) {
       if (counts[v] == 0) {
@@ -249,7 +406,8 @@ class Fight {
         continue;
       }
       run.add(v);
-      if (run.length >= 4) out[Finish.straight] = run;
+      if (run.length >= 4) out[Finish.straight] = run.take(5).toList();
+      if (run.length >= 5) out[Finish.large] = run.take(5).toList();
     }
     if (most >= 3 &&
         counts.asMap().entries.any((e) => e.key != face && e.value >= 2)) {
@@ -262,59 +420,115 @@ class Fight {
       ];
     }
     if (most >= 4) out[Finish.four] = List.filled(4, face);
-    if (most == 5) out[Finish.five] = List.filled(5, face);
+    if (most >= 5) out[Finish.five] = List.filled(5, face);
+    out.removeWhere((f, _) => !deck.contains(f));
     return out;
   }
 
-  Finish? get active {
-    final open = patterns.keys.where((f) => !used.contains(f));
-    return hold
-        ? null
-        : open.contains(choice)
-        ? choice
-        : open.lastOrNull;
+  // Upper categories count every matching socket, including Spare Parts.
+  int bonus(Finish f) {
+    final v = f.face;
+    if (v != null) {
+      final n = loaded().where((value) => value == v).length;
+      return switch (f) {
+        Finish.ones => min(maxHull - hp, 4 * n),
+        Finish.twos => 4 * n,
+        Finish.threes => n,
+        _ => n * f.damage,
+      };
+    }
+    if (f == Finish.chance) {
+      return patterns[f]?.fold<int>(0, (a, b) => a + b) ?? 0;
+    }
+    return combo(f).damage;
+  }
+
+  int damage(Finish f) => f.support || f == Finish.fours ? 0 : bonus(f);
+
+  List<Finish> get availableCombos =>
+      patterns.keys.where((f) => !used.contains(f)).toList();
+
+  Finish? get preferred {
+    final open = availableCombos;
+    return open.contains(choice) ? choice : open.lastOrNull;
+  }
+
+  List<Finish> get activeCombos {
+    if (hold) return const [];
+    if (canChain) {
+      return availableCombos.reversed
+          .where((f) => !reserved.contains(f))
+          .toList();
+    }
+    return [?preferred];
+  }
+
+  Finish? get active => activeCombos.firstOrNull;
+
+  void toggleCombo(Finish f) {
+    if (!availableCombos.contains(f)) return;
+    if (canChain) {
+      if (hold) reserved.addAll(availableCombos);
+      hold = false;
+      if (!reserved.remove(f)) reserved.add(f);
+    } else {
+      hold = active == f;
+      choice = f;
+    }
   }
 
   Result get preview {
-    final m = move(), f = active;
-    final punch = output(Bay.fist),
+    final m = move(), combos = activeCombos;
+    int applied(Finish f) => combos.contains(f) ? bonus(f) : 0;
+    final repair = applied(Finish.ones);
+    final punch = output(Bay.fist) + applied(Finish.fours),
         shot = output(Bay.cannon),
-        shield = output(Bay.shield) + carry;
+        shield = output(Bay.shield) + carry + applied(Finish.twos);
     final punchHit = max(0, punch - m.guard);
     final deal = min(
       foe,
       punchHit +
           shot +
-          (f?.damage ?? 0) +
+          combos.fold<int>(0, (sum, f) => sum + damage(f)) +
           (resonance ? 2 : 0) +
           (entrenched ? excess : 0),
     );
-    final block = f == Finish.house ? m.hit : min(m.hit, shield);
-    final take = deal == foe || f?.cancels == true ? 0 : min(hp, m.hit - block);
+    final block = combos.any((f) => combo(f).blocks)
+        ? m.hit
+        : min(m.hit, shield);
+    final take = deal == foe || combos.any((f) => combo(f).stuns)
+        ? 0
+        : min(hp + repair, m.hit - block);
     return (
       deal: deal,
+      repair: repair,
       take: take,
       punch: punch,
       shot: shot,
       shield: shield,
       punchHit: punchHit,
       block: block,
-      finish: f,
+      finish: combos.firstOrNull,
+      comboCount: combos.length,
     );
   }
 
   void commit() {
     if (over) return;
     final r = preview;
+    extraTunes = activeCombos.contains(Finish.threes)
+        ? bonus(Finish.threes)
+        : 0;
+    used.addAll(activeCombos);
     lastLoss = r.take;
     carry = campaign && unit == Chassis.anvil && !entrenched
         ? min(4, excess)
         : 0;
     spent = spent || powered;
     undo();
-    hp -= r.take;
+    hp += r.repair - r.take;
     foe -= r.deal;
-    if (r.finish case final f?) used.add(f);
+    reserved.clear();
     dice = [for (final d in dice) d.bay == null ? Die(d.value) : _draw()];
     turn++;
     rerolls = rollsPerTurn;
@@ -326,6 +540,8 @@ class Fight {
     'enemy': enemy.name,
     'unit': unit.name,
     'kit': kit.name,
+    'deck': [for (final f in deck) f.name],
+    'extraTunes': extraTunes,
     'carry': carry,
     'spent': spent,
     'source': source,
@@ -339,6 +555,7 @@ class Fight {
     'pool': _pool,
     'used': [for (final f in used) f.name],
     'choice': choice?.name,
+    'reserved': [for (final f in reserved) f.name],
     'hold': hold,
     'dice': [
       for (final d in dice) [d.base, d.value, d.bay?.name, d.held],
@@ -352,10 +569,12 @@ class Fight {
       final s =
           Fight(
               seed: 0,
+              deck: Finish.readDeck(data['deck']),
               enemy: Enemy.values.byName(data['enemy'] ?? 'duel'),
               unit: Chassis.values.byName(data['unit'] ?? 'magpie'),
               kit: Kit.values.byName(data['kit'] ?? 'standard'),
             )
+            ..extraTunes = data['extraTunes'] ?? 0
             ..carry = data['carry'] ?? 0
             ..spent = data['spent'] ?? false
             ..lastLoss = data['lastLoss'] ?? 0
@@ -383,6 +602,9 @@ class Fight {
       ];
       for (final id in data['used']) {
         s.used.add(Finish.values.byName(id));
+      }
+      for (final id in data['reserved'] ?? const []) {
+        s.reserved.add(Finish.values.byName(id));
       }
       if (data['choice'] != null) {
         s.choice = Finish.values.byName(data['choice']);

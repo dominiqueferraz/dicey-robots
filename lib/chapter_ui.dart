@@ -83,30 +83,13 @@ class _ChapterState extends State<_Chapter> {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          body: Column(
-            children: [
-              SafeArea(
-                bottom: false,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('‹  Return to chapter'),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Board(
-                  prefs: prefs,
-                  config: GameApp(
-                    fight: Fight.restore(prefs?.getString(saveKey)),
-                    save: (data) => prefs?.setString(saveKey, data),
-                    animate: widget.config.animate,
-                  ),
-                ),
-              ),
-            ],
+        builder: (ctx) => Board(
+          returnToChapter: () => Navigator.pop(ctx),
+          prefs: prefs,
+          config: GameApp(
+            fight: Fight.restore(prefs?.getString(saveKey)),
+            save: (data) => prefs?.setString(saveKey, data),
+            animate: widget.config.animate,
           ),
         ),
       ),
@@ -119,6 +102,7 @@ class _ChapterState extends State<_Chapter> {
   void menu() {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: ink,
       builder: (ctx) {
         Widget item(String name, VoidCallback action) => ListTile(
@@ -406,12 +390,70 @@ class _ChapterState extends State<_Chapter> {
     _ => Part.shield,
   };
   String effect(Kit kit) => switch (kit) {
-    Kit.drill => 'Fist  —  1–3 deal double damage',
-    Kit.armour => 'Shield  —  1–3 give double block',
-    Kit.light => 'Cannon  —  3–6 pierce for +1 total',
+    Kit.drill => '${c.unit.partName(Bay.fist)}  —  1–3 deal double damage',
+    Kit.armour => '${c.unit.partName(Bay.shield)}  —  1–3 give double block',
+    Kit.light => '${c.unit.partName(Bay.cannon)}  —  3–6 pierce for +1 total',
     Kit.plate => '+8 hull with standard gear',
-    Kit.standard => 'Fist  /  Cannon  /  Shield',
+    Kit.standard => Bay.values.map(c.unit.partName).join('  /  '),
   };
+
+  Widget routineButton() {
+    final count = c.library.where(c.unlocked).length;
+    final rewards = switch (step) {
+      StepId.route => Campaign.needleRewards,
+      StepId.gantry => [
+        ...(c.route == Enemy.clasp
+            ? Campaign.shaftRewards
+            : Campaign.conduitRewards),
+        ...Campaign.salvageRewards,
+      ],
+      _ => const <Finish>[],
+    };
+    final names = rewards
+        .where(c.library.contains)
+        .where(c.unlocked)
+        .map((f) => c.unit.combo(f).title)
+        .join('  /  ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: tap(
+        'Swap combos, $count unlocked. $names',
+        () => showRoutines(context, c, edit),
+        Container(
+          height: 52,
+          decoration: armor(panel, border: bezel),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            spacing: 10,
+            children: [
+              const MechIcon(Part.gear, size: 26, tint: gold),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    label('Swap combos', size: 19, big: true, color: gold),
+                    if (names.isNotEmpty)
+                      label('Recovered   $names', size: 13, color: cream)
+                    else
+                      Row(
+                        spacing: 4,
+                        children: [
+                          for (final f in c.deck)
+                            MechIcon(comboPart(f), size: 16),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+              label('$count/${c.library.length}', size: 14, color: cyan),
+              const MechIcon(Part.advance, size: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   List<Widget> get content {
     final u = c.unit;
@@ -459,18 +501,20 @@ class _ChapterState extends State<_Chapter> {
               Chassis.anvil => Part.guard,
               Chassis.spark => Part.die,
             },
-            u.role,
+            effect(Kit.standard),
             switch (u) {
               Chassis.magpie => 'First tune free',
-              Chassis.anvil => 'Carry up to 4 block for one turn',
-              Chassis.spark => 'Loaded pair  +2 damage',
+              Chassis.anvil => u.trait,
+              Chassis.spark => 'Stack combos. Pair +2 damage',
             },
+            onTap: () => showRobotProfile(context, u, deck: c.deck),
           ),
           module(Part.drive, u.core, switch (u) {
             Chassis.magpie => 'Copy a die into its free socket',
             Chassis.anvil => 'Double block. Excess hits back.',
             Chassis.spark => 'Match two dice',
           }, accent: gold),
+          if (c.hasRoutines) routineButton(),
           button('Wake ${u.title}', () => edit(() => c.select(u))),
         ];
       case StepId.breach:
@@ -505,6 +549,7 @@ class _ChapterState extends State<_Chapter> {
             ],
           ),
           forecast(enemy),
+          routineButton(),
           button('Face ${enemy.title}', () => start(enemy)),
         ];
       case StepId.gantry:
@@ -534,6 +579,7 @@ class _ChapterState extends State<_Chapter> {
           ),
           module(part(c.fitted), 'Equipped', effect(c.fitted)),
           module(Part.drive, '${u.core}   ×1', u.effect, accent: gold),
+          routineButton(),
           button('Approach reactor', () => go(StepId.ring)),
         ];
       case StepId.ring:
@@ -669,6 +715,14 @@ class _ChapterState extends State<_Chapter> {
                                   context,
                                 ),
                               },
+                              onInspect: (unit) => showRobotProfile(
+                                context,
+                                unit,
+                                deck: c.deckFor(unit),
+                                kit: step == StepId.hangar
+                                    ? Kit.standard
+                                    : c.fitted,
+                              ),
                               onAnchors: (_) {},
                               onHealth: (_, _) {},
                             )

@@ -69,13 +69,31 @@ void main() {
         expect(actual.dy, closeTo(center.dy, .5));
       }
 
+      for (final name in ['Magpie', 'Anvil']) {
+        final bar = find.byKey(ValueKey('hp-$name'));
+        final bounds = tester.getRect(bar);
+        expect(bounds.height, greaterThanOrEqualTo(26));
+        final text = tester.getRect(find.text(name));
+        if (name == 'Magpie') {
+          expect(bounds.left, greaterThan(text.right));
+        } else {
+          expect(bounds.right, lessThan(text.left));
+        }
+        expect(tester.widget<CustomPaint>(bar).painter, isA<HullGauge>());
+        expect(HullGauge.slices, 10);
+      }
+      double nameScale(String name) => tester
+          .renderObject<RenderBox>(find.text(name))
+          .getTransformTo(null)
+          .entry(0, 0);
+      expect(nameScale('Anvil'), closeTo(nameScale('Magpie'), .001));
       checkButton('Reroll');
       checkButton('Wait');
       final original = layout();
       for (final name in ['Fist', 'Cannon', 'Shield']) {
         expect(find.text(name), findsOneWidget);
       }
-      for (final f in Finish.values) {
+      for (final f in Finish.starters) {
         final tile = find.byKey(ValueKey(f));
         expect(
           find.descendant(of: tile, matching: find.text(f.title)),
@@ -122,6 +140,9 @@ void main() {
       expect(layout(), original);
       await tester.tap(die(3));
       await tester.pump();
+      for (final f in Finish.starters) {
+        expect(find.text(s.need(f)), findsOneWidget);
+      }
       final hold = tester.getRect(find.bySemanticsLabel('Hold die'));
       final down = tester.getRect(find.byTooltip('Tune down'));
       final up = tester.getRect(find.byTooltip('Tune up'));
@@ -185,26 +206,44 @@ void main() {
     expect(find.text('60'), findsOneWidget);
   });
 
-  testWidgets('compact deck keeps three matches clear of the actions', (
+  testWidgets('compact deck keeps three Spark combos clear of the actions', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 568);
     addTearDown(tester.view.reset);
-    final s = Fight(seed: 42)
+    final s = Fight(seed: 42, unit: Chassis.spark, enemy: Enemy.collector)
       ..dice = [for (int i = 0; i < 5; i++) Die(5, bay: Bay.values[i ~/ 2])];
     await tester.pumpWidget(GameApp(fight: s, animate: false));
+    expect(readyPatterns, findsNWidgets(3));
+    for (final combo in [Finish.five, Finish.four, Finish.three]) {
+      expect(find.byKey(ValueKey('forecast-${combo.name}')), findsOneWidget);
+    }
+    expect(find.text('3 combos'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('magpie-bubble')),
+        matching: find.byKey(const ValueKey('status-Resonance')),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(RegExp('Nova, Blackout, Surge')),
+      findsOneWidget,
+    );
     final trigger = tester.getRect(find.text('Attack'));
     final reroll = tester.getRect(find.text('Reroll'));
     expect(reroll.right, lessThan(trigger.left));
     expect(s.canReroll, isFalse);
-    for (final f in Finish.values) {
+    for (final f in Finish.starters) {
       final bounds = tester.getRect(find.byKey(ValueKey(f)));
       expect(bounds.bottom, lessThanOrEqualTo(reroll.top));
     }
     await tester.tap(find.byKey(const ValueKey(Finish.four)));
     await tester.pumpAndSettle();
-    expect(s.active, Finish.four);
+    expect(s.activeCombos, [Finish.five, Finish.three]);
+    expect(find.byKey(const ValueKey('forecast-four')), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Nova, Surge')), findsOneWidget);
     expect(tester.getRect(find.text('Attack')), trigger);
   });
 
@@ -248,7 +287,7 @@ void main() {
     expect(find.text('×2'), findsOneWidget);
   });
 
-  testWidgets('a spent straight stays collapsed even when loaded', (
+  testWidgets('a spent straight keeps its descriptor without activating', (
     tester,
   ) async {
     final s = Fight(seed: 42)
@@ -267,7 +306,7 @@ void main() {
       GameApp(key: UniqueKey(), fight: s, animate: false),
     );
     expect(readyPatterns, findsNothing);
-    expect(find.text('Straight (4+)'), findsNothing);
+    expect(find.text('Straight (4+)'), findsOneWidget);
     expect(find.byKey(const ValueKey('spent-straight')), findsOneWidget);
   });
 
@@ -286,12 +325,15 @@ void main() {
     for (final key in ['anvil-bubble', 'magpie-bubble']) {
       final bubble = find.byKey(ValueKey(key));
       expect(bubble, findsOneWidget);
+      expect(
+        find.descendant(
+          of: bubble,
+          matching: find.textContaining(RegExp('[A-Za-z]')),
+        ),
+        findsNothing,
+      );
       final magpie = key == 'magpie-bubble';
-      for (final value in [
-        magpie ? 'Overdrive' : 'Punch',
-        magpie ? '47' : '0',
-        magpie ? '5' : '3',
-      ]) {
+      for (final value in [magpie ? '47' : '0', magpie ? '5' : '3']) {
         expect(
           find.descendant(of: bubble, matching: find.text(value)),
           findsOneWidget,
@@ -302,12 +344,12 @@ void main() {
     expect(s.active, Finish.five);
     expect(pattern(Finish.five).faces, [5, 5, 5, 5, 5]);
     expect(pattern(Finish.five).active, true);
-    expect(pattern(Finish.three).ready, true);
-    expect(readyPatterns, findsNWidgets(3));
-    for (final n in [3, 4, 5]) {
-      expect(find.text('$n of a kind'), findsOneWidget);
-    }
-    expect(find.text('Full house'), findsNothing);
+    expect(pattern(Finish.three).ready, false);
+    expect(readyPatterns, findsOneWidget);
+    expect(find.text('5 of a Kind'), findsOneWidget);
+    expect(find.text('4 of a Kind'), findsOneWidget);
+    expect(find.text('3 of a Kind'), findsOneWidget);
+    expect(find.text('Full House'), findsOneWidget);
     expect(find.text('+30'), findsOneWidget);
     expect(find.byKey(const ValueKey('active-combo')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Stun')), findsOneWidget);
@@ -320,11 +362,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey(Finish.three)).last);
     await tester.pumpAndSettle();
     expect(s.active, isNull);
-    expect(readyPatterns, findsNWidgets(3));
+    expect(readyPatterns, findsOneWidget);
     expect(find.byKey(const ValueKey('active-combo')), findsNothing);
     expect(s.used, isEmpty);
     expect(s.turn, 0);
-    expect(find.text('Saved for later.'), findsOneWidget);
+    expect(find.text('Saved for later.'), findsNothing);
   });
   testWidgets('guide opens from turn and cancel preserves the fight', (
     tester,
@@ -359,9 +401,9 @@ void main() {
         Die(5, bay: Bay.cannon),
       ];
     await tester.pumpWidget(GameApp(fight: s, animate: false));
-    expect(readyPatterns, findsNWidgets(2));
-    expect(find.text('Full house'), findsOneWidget);
-    expect(find.text('3 of a kind'), findsOneWidget);
+    expect(readyPatterns, findsOneWidget);
+    expect(find.text('Full House'), findsOneWidget);
+    expect(find.text('3 of a Kind'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Full block')), findsOneWidget);
     expect(
       find.bySemanticsLabel(RegExp('Magpie deals 23 and blocks 9')),

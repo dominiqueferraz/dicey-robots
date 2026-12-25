@@ -425,16 +425,20 @@ function make(A, ui, me, it) {
   }
 
   // r: result from Rules.preview; before: { hp, foe }
-  async function play(r, before, list) {
+  async function play(r, before) {
     let foe = before.foe,
       hp = before.hp;
+    if (r.repair) {
+      hp += r.repair;
+      ui.hp(hp, foe);
+    }
     const hurt = (n) => {
       foe = Math.max(0, foe - n);
       ui.hp(hp, foe);
       if (foe > 0 && foe < it.maxHull/2) shed(it);
     };
     const guard = r.guard > 0 ? tw(it.p, { guardArm: 1, armLx: -1.3, foreLx: -0.2 }, 280, 'back') : null;
-    if (r.shield || (r.fin && r.fin.wall)) {
+    if (r.shield || r.combos.some(f => f.blocks)) {
       tw(me.p, { shield: 1 }, 380);
     }
     if (guard) await guard;
@@ -442,7 +446,7 @@ function make(A, ui, me, it) {
       const n = Math.min(foe, r.punchHit);
       await punch(me, n, 0.5 + n / 16, 'Guarded');
       hurt(n);
-      if (foe || r.shot || r.fin) await back(me);
+      if (foe || r.shot || r.combos.length) await back(me);
     }
     if (r.shot && foe) {
       await shell(me, 0, (d) => {
@@ -451,7 +455,7 @@ function make(A, ui, me, it) {
         return n;
       });
       relax(me, 280);
-      if (r.fin) await wait(200);
+      if (r.combos.length) await wait(200);
     }
     if (r.bonus && foe) {
       const n = Math.min(foe,r.bonus);
@@ -459,17 +463,28 @@ function make(A, ui, me, it) {
       hurt(n);
       await wait(260);
     }
-    if (r.fin && foe) {
-      const n = Math.min(foe, r.fin.dmg);
-      ui.call(r.fin.name);
-      await lineup(list, { straight: 'cannon', house: 'shield' }[r.fin.id] || 'fist');
+    for (const fin of r.combos) {
+      if (!foe) break;
+      const list = fin.faces;
+      const n = Math.min(foe, fin.dmg);
+      ui.call(fin.name);
+      await lineup(list, { straight: 'cannon', large: 'cannon', fives: 'cannon', house: 'shield', ones: 'shield', twos: 'shield', threes: 'shield' }[fin.id] || 'fist');
       await {
+        ones: () => wait(180),
+        twos: () => wait(180),
+        threes: () => wait(180),
+        fours: () => wait(180),
+        fives: rail,
+        sixes: (d) => punch(me, d, 1.25, ''),
+        triple: jabs,
+        large: rail,
+        chance: overdrive,
         three: jabs,
         straight: rail,
         house: bash,
         four: (d, l) => leap(me, d, 1.4, '', l),
         five: overdrive,
-      }[r.fin.id](n, list);
+      }[fin.id](n, list);
       hurt(n);
       ui.call('');
       await back(me);
@@ -538,7 +553,7 @@ function make(A, ui, me, it) {
       const old = me.dice[slot] || [];
       me.dice[slot] = loads[slot].map((d) => {
         const was = old.find((q) => q.i === d.i);
-        return { i: d.i, v: d.v, t: was ? was.t : still.matches ? 1 : -0.2 };
+        return { i: d.i, v: d.v, seat: d.seat, t: was ? was.t : still.matches ? 1 : -0.2 };
       });
     }
     const hit = asDice(move ? move.hit : 0),

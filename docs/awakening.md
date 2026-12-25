@@ -2,7 +2,7 @@
 
 [Campaign design](game-design.md) — First playable expedition
 
-**Build notes.** The playable chapter uses tap-through illustrations in the duel renderer. The shot list and inspection gestures below describe the intended direction. The current hangar uses three named selection buttons and distinct wake poses. Route tabs preview the shaft or conduit, salvage and the first two moves. Each fight keeps the location shown in its preview. Text and die highlights guide the first turns. The gantry shows equipped effects and core charge. The live power preview opens in the boss fight. The hangar gear menu contains the last unit record, storage and replays. The city signal previews Chapter 2. Cinematic staging, unique inspection gestures and a dedicated archive remain design targets.
+**Build notes.** The playable chapter uses tap-through illustrations in the duel renderer. The shot list and inspection gestures below describe the intended direction. The current hangar uses three named selection buttons and distinct wake poses. Route tabs preview the shaft or conduit, salvage and the first two moves. Each fight keeps the location shown in its preview. Text and die highlights guide the first turns. The gantry shows equipped effects and core charge. The live power preview is available from the first fight. The hangar gear menu contains the last unit record, storage and replays. The city signal previews Chapter 2. Cinematic staging, unique inspection gestures and a dedicated archive remain design targets.
 
 **Mission** — Bring the defence facility back online before the invaders strip its reactor.
 
@@ -38,23 +38,53 @@ The camera stays on one hangar. Show all three silhouettes with names. Tap a bay
 | Inspect animation | Catches a falling bolt and pockets it | Braces a sagging beam over the adjacent bay | Lights up every lamp in the row, then dims sheepishly |
 | Last record | “Bring everyone home.” | “Hold until evacuation is complete.” | “Field trials pending.” |
 | Hull | 60 | 85 | 50 |
-| Passive card | **Resourceful** — First tuning step is free. | **Reinforced** — Keep up to 4 unused block. | **Resonance** — Load a pair for +2 damage. |
+| Passive card | **Resourceful** — First tuning step is free. | **Reinforced** — Carry up to 4 unused shield points into the next turn. | **Resonance** — Stack overlapping combos and gain +2 damage for a pair. |
 | Core card | **Spare Parts** — Copy a loaded die. | **Entrench** — Double shield. Strike with the excess. | **Synchronize** — Make one die match another. |
 | Suggested for | Adjusting a hand | Planning defence | Chasing combinations |
 
 Magpie has a swept crest, a hinged feather guard and recovery jaws. Anvil braces behind a tower shield, with a recoil rail seated in the shoulder. Spark crouches on long lower legs and carries a circular capacitor that swings forward to block. The hangar previews an arm lift, a shield brace and a running start respectively.
 
-All three start with Fist, Cannon and Shield. Keep their original silhouettes visible during play. Read the card in a stable order for assistive technology. Do not assign difficulty by colour.
+Long-press a robot in the hangar or tap the parts card to open its profile. During a fight, long-press your robot to check the current equipment and core charge under Loadout. Tap or swipe to Combos for patterns, effects and spent moves. Inspecting the profile preserves the turn. The three mounts handle melee damage, piercing shots (4–6) and block in that order. Each original part adds its own bonus to its output. A shared salvage part replaces only the corresponding mount and bonus. Shield spare preserves all three.
+
+| Starting loadout | Magpie | Anvil | Spark |
+| --- | --- | --- | --- |
+| Parts | Claw, Sling, Wing | Ram, Mortar, Wall | Coil, Arc, Field |
+| Part bonus | +1 for two consecutive faces in the part | +1 per six | +1 for equal faces in the part |
+| Signature | Rake +7 for 1, 3, 5 | Brace +4 and full block for 2, 4, 6 | Surge +6 for three alike |
+| Straight of 4 or more | Slipstream +14 | Barrage +11 | Flash +12 |
+| Full House, full block | Feint +9 | Bulwark +13 | Polarity +10 |
+| Four alike, stun | Dive +16 | Quake +15 | Blackout +14 |
+| Five alike, stun | Skyfall +28 | Siege +32 | Nova +30 |
+
+Keep the arena at least half the usable height below the health bar. Put the core between Reroll and Attack. Use the same beveled frame for all three buttons. Show status icons in the robot’s bubble. The waveform marks Resonance, the shield marks carried block and the lightning core marks an active power. Make space for Hold and Tune by collapsing combo titles and icons on short screens while retaining the dice patterns. Keep their original silhouettes visible during play. Read the card in a stable order for assistive technology. Do not assign difficulty by colour.
 
 ### First-pass rules for the three kits
 
 - **Magpie.** Give three effective tuning steps each turn. Show the first as free, then the two standard pips. Refund by net distance. Spare Parts projects a copy into a free socket on the same part. The copy supplies output and counts for patterns, never draws a replacement and vanishes on commit. Show the extra die as an outline. A full part cannot accept a copy.
 - **Anvil.** After blocking, carry at most four unused points to the next turn. Use carried block first. Unspent carry expires after that turn. Entrench doubles freshly generated block, then converts its surplus after covering the forecast hit into piercing damage instead of carrying it. Calculate against the announced hit even if that damage wins. A cancelled or fully blocked move from a routine still reserves its announced hit for this calculation. Example: 3 carried, 8 fresh and 12 incoming yield 7 damage and no carry.
-- **Spark.** A loaded pair adds two piercing damage once per turn, including when part of a larger match. Synchronize selects a source die and a different target. Preview the target face without changing tuning costs. Disallow an illegal loaded result. A spent target draws normally. An unspent target reverts to its underlying tuned face after this turn.
+- **Spark.** A loaded pair adds two piercing damage once per turn, including when part of a larger match. Only Spark fires multiple overlapping combos. Four equal faces trigger Blackout and Surge for 20 bonus damage before the pair bonus. Five equal faces can also trigger Nova. Preview all unspent matches in gold. Keep the damage and block totals above the active symbols. Show individual bonuses on their combo slots. Explain skipping a combo in the profile. Tap any to reserve it for later and tap again to restore it. Attack spends all gold combos, applies their effects and replaces each loaded die once. Magpie, Anvil and Classic duel highlight one combo at a time and may switch it before committing. Synchronize selects a source die and a different target. Preview the target face without changing tuning costs. Disallow an illegal loaded result. A spent target draws normally. An unspent target reverts to its underlying tuned face after this turn.
 
-Cores come online at the fitting stop. Start the boss with one full activation so everyone can try it. For this first chapter there is no recharge. Later test charging Magpie from distinct spent faces, Anvil from blocked damage and Spark from pairs.
+Each mecha starts every campaign encounter with one core charge. An unused charge expires at the end of the fight.
 
-Tap the core to preview, then choose highlighted legal targets as needed. **Undo power** restores the pre-power arrangement. Editing dice or rerolling first cancels the preview and shows why. Selecting a routine keeps the power preview. Only Attack spends the charge. Indicate missing targets in text. No interaction should silently spend a power.
+Tap Power to preview, then choose highlighted legal targets as needed. **Undo power** restores the pre-power arrangement. Editing dice or rerolling first cancels the preview and shows why. Selecting a routine keeps the power preview. Only Attack spends the charge. Indicate missing targets in text. No interaction should silently spend a power.
+
+### Combo library
+
+Every robot keeps five equipped routines. The three sets of starting attacks above remain exclusive to their robots. The Small Straight takes four or more consecutive faces. A Large Straight can also trigger it. Magpie and Anvil have a signature pattern in addition to the 13 standard categories. Spark already has Three of a Kind through Surge.
+
+| Source | Routines added to campaign storage |
+| --- | --- |
+| Needle | Patch (Ones), Barrier (Twos), Gambit (Chance) |
+| Clasp | Rewire (Threes), Boost (Fours) |
+| Siphon | Breach (Fives), Impact (Sixes) |
+| First recovered part | Overload (Large Straight), Flurry (Three of a Kind for Magpie and Anvil) |
+| Collector | The routines from the other route |
+
+Choose **Swap combos** in the hangar, at route choice or during refit. Select a slot and tap a replacement. It saves immediately. The displaced routine returns to the list. Each robot remembers its own five unique choices across expeditions. The library is shared across the campaign. A new game resets it. No swaps during a duel. A retry restores all five uses.
+
+Each face routine triggers on one or more matching loaded dice. Patch repairs 4 hull per one before incoming damage, up to maximum hull. It stays unused at full hull. Barrier adds 4 block per two. Rewire adds one tuning step per three for the next turn only. Boost adds 4 melee per four before guard. Breach adds 5 piercing damage per five. Impact adds 6 damage per six.
+
+Flurry deals 8 damage in three hits. Overload deals 18 piercing damage and cancels retaliation for five consecutive faces. Gambit adds the sum of five loaded dice. With a sixth virtual die, it takes the highest five. Spark can skip any individual match, including either straight, without spending it.
 
 ## 3 — Breach at the hangar
 
@@ -74,12 +104,10 @@ The chosen unit frees itself from the docking clamps. A many-jointed lens slips 
 
 Start and retry with seed 7. The hand is **4, 6, 2, 3, 1** and the queue is **5, 2, 3, 4, 5**. Show one short gold tip at a time. Mark the suggested die and destination without locking any controls. Recompute after each edit or reroll. The gear menu can hide the tips for this fight.
 
-1. Tap 6, then Shield. Incoming damage falls to zero. Tap a loaded die to undo.
-2. Load 4 in Cannon and 3 and 2 in Fist. Guard absorbs one point from Fist.
-3. Load 1 in Shield to complete 1–4 across parts. Rail shot adds 12. Attack for 20 total.
-4. Tap Scan to see Pierce. Tune the 3 to 4 with +. Load it and a 5 in Cannon and the other 5 in Fist. Attack for a knockout. Unused dice carry over if the fight continues.
-
-**Other openings.** With Cannon 4+6, Fist 3 and Shield 2+1, Rail shot deals 24 total and the mecha takes 3. With Shield 6+3, Cannon 4 and Fist 2+1, the same routine deals 18 and the mecha takes zero.
+1. Tap 6, then the defensive part. Incoming damage falls to zero. Tap a loaded die to undo.
+2. Load 4 in the piercing part and 3 and 2 in the melee part. Guard absorbs one point. Anvil can already use Brace or keep building the straight.
+3. Load 1 in the defensive part to complete 1–4. Magpie deals 23 with Slipstream and the Claw bonus, Anvil deals 19 with Barrage and Spark deals 20 with Flash.
+4. Tap the enemy bubble during Scan to see Pierce. Tune 3 to 4 with +. Load it and a 5 in the piercing part. Magpie can finish here. Anvil and Spark add another 5 in the melee part. Attack for a knockout.
 
 On victory the Scout collapses. Its detached lens keeps trying to point through the floor. The mecha follows the cable to a schematic. The reactor is still running. Something is taking it apart.
 
@@ -101,7 +129,7 @@ Show two illuminated paths on the same cutaway. Selecting either previews its op
 | Repeat | Lock → Shear → Reset | Draw → Vent → Discharge |
 | What to notice | Its plates part just before Shear. Save fists for the opening or fire through the plates. | The cable brightens during Vent. Save shield dice for Discharge or use a cancelling routine. |
 
-Both fights use a fresh bag, fresh routines and the chosen passive. On the first free low face, show **“Tune a die with + or −.”** If the player has a promising face and another free die, demonstrate **Hold** with a ring and pulse **Reroll**. After the first roll, show **“Loaded and held dice stay.”** Never promise a better roll. Let skipped hints remain available in the guide.
+Both fights start with a fresh bag, all five routines and one core charge. On the first free low face, show **“Tune a die with + or −.”** If the player has a promising face and another free die, demonstrate **Hold** with a ring and pulse **Reroll**. After the first roll, show **“Loaded and held dice stay.”** Never promise a better roll. Let skipped hints remain available in the guide.
 
 ### Salvage and fitting
 
@@ -111,12 +139,12 @@ Choose one recovery. Record the blueprint, preview the swap and allow **Fit** or
 
 | Choice | Mount and rule | Trade-off against the boss |
 | --- | --- | --- |
-| A only — Drill | Replaces Fist. Accept 1–3, double the sum, subtract guard once. | Two threes hit for 12 on an open turn. Fives and sixes lose a destination. |
-| B only — Reactive armour | Replaces Shield. Accept 1–3, double the sum for block. Counts as shield for Anvil. | Two threes block 12. High dice cannot protect you here. |
-| Either — Light cannon | Replaces Cannon. Accept 3–6, pierce guard, add 1 once if loaded. | Threes become useful during heavy guard. Forgo the route-specific part. |
-| Either — Shield spare | Keep standard Shield. Record its blueprint and fit a spare plate for +8 maximum and current hull this expedition. | More room for mistakes with the familiar socket rules. |
+| A only — Drill | Replaces the melee part. Accept 1–3, double the sum, subtract guard once. | Two threes hit for 12 on an open turn. Fives and sixes lose a destination. |
+| B only — Reactive armour | Replaces the defensive part. Accept 1–3, double the sum for block. Counts as shield for Anvil. | Two threes block 12. High dice cannot protect you here. |
+| Either — Light cannon | Replaces the piercing part. Accept 3–6, pierce guard, add 1 once if loaded. | Threes become useful during heavy guard. Forgo the route-specific part. |
+| Either — Shield spare | Keep all three original parts. Record its blueprint and fit a spare plate for +8 maximum and current hull this expedition. | More room for mistakes with the familiar socket rules. |
 
-The gantry fully repairs the mecha, reconnects its core and lights the control beside the portrait. Show its effect in one sentence and let the player preview a sample use on the fitting screen. This preview never consumes the real charge. The reactor schematic resolves into a live image.
+The gantry fully repairs the mecha and displays the core available for the next fight. Show its effect in one sentence and let the player preview a sample use on the fitting screen. This preview never consumes the real charge. The reactor schematic resolves into a live image.
 
 ## 5 — First boss — The Collector
 
@@ -136,9 +164,9 @@ The ring turns toward the player.
 | 3 | Extract | 0 | 12 | All arms lift the reactor. Fire through guard, bank dice, or exploit excess shield with Entrench. |
 | 4 | Drop | 20 | 0 | The lifted mass hangs over the mecha. Block, cancel, race the knockout or take the hit to exploit the opening. |
 
-Repeat. Each completed cycle adds 3 to every damaging move. Extract stays at zero. Show **“Next cycle: +3 attack”** during Drop and reflect the increase in the next forecast. The second cycle hits for 12, 15, 0 and 23. Even a cancelled Drop advances the cycle. A cracked outer ring at half hull is visual damage only.
+Repeat. Each completed cycle adds 3 to every damaging move. Extract stays at zero. Show the cycle arrow with **+3** during Drop and reflect the increase in the next forecast. The second cycle hits for 12, 15, 0 and 23. Even a cancelled Drop advances the cycle. A cracked outer ring at half hull is visual damage only.
 
-**Why the core matters.** During Extract, Magpie can copy a lone Cannon six into the empty second socket. Anvil can turn a pair of shield fives into 20 damage. Spark can turn 4, 4, 4, 5 into four fours, then load all four to cancel Drop with Hammerfall if still available. Show legal previews, never trigger these automatically. Saving a core for Drop must remain a real choice.
+**Why the core matters.** During Extract, Magpie can copy a lone Sling six into the empty second socket. Anvil can turn a pair of shield fives into 20 damage. Spark can turn 4, 4, 4, 5 into four fours, then load all four to cancel Drop with Blackout if still available. Show legal previews, never trigger these automatically. Saving a core for Drop must remain a real choice.
 
 **Defeat.** A reserve winch drags the chassis back through the blast door. Show the last move and actual hull loss. Offer **Refit** and **Retry Collector**. Restore full hull, fresh routines and one charge. Keep the salvage choice. Retry the same opening seed to support learning. Never repeat the salvage award. Earlier defeats retry the current duel at full hull. Allow a voluntary restart from selection with a clear warning about expedition progress.
 

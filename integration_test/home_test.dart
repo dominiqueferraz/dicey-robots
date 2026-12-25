@@ -28,6 +28,11 @@ void main() {
     expect(find.textContaining('Spark'), findsOneWidget);
     await press(find.text('CONTINUE'));
     expect(find.text('Wake Spark'), findsOneWidget);
+    await press(find.byTooltip('Chapter menu'));
+    await press(find.text('Classic duel'));
+    expect(find.textContaining('Return to chapter'), findsNothing);
+    await press(find.byTooltip('Return to chapter'));
+    expect(find.text('Wake Spark'), findsOneWidget);
     await press(find.text('Wake Spark'));
     await press(find.text('Protect the hangar'));
     await press(find.byTooltip('Guide and restart'));

@@ -13,7 +13,7 @@ enum Chassis {
     85,
     'Evacuation defence',
     'Hold until evacuation is complete.',
-    'Keep up to 4 unused block for one turn.',
+    'Carry up to 4 unused shield points into the next turn.',
     'Entrench',
     'Double fresh block. Strike with the excess.',
   ),
@@ -22,7 +22,7 @@ enum Chassis {
     50,
     'Experimental interceptor',
     'Field trials pending.',
-    'Load a pair for +2 damage.',
+    'Resonance stacks matching combos. A pair adds 2 damage.',
     'Synchronize',
     'Make one die match another.',
   );
@@ -41,9 +41,9 @@ enum Chassis {
 }
 
 enum Kit {
-  standard('Standard kit', 'Fist, Cannon and Shield.'),
-  drill('Drill', 'Replace Fist. Double 1–3 before guard.'),
-  armour('Reactive armour', 'Replace Shield. Double block from 1–3.'),
+  standard('Standard kit', 'Keep all three original parts.'),
+  drill('Drill', 'Double 1–3 before guard.'),
+  armour('Reactive armour', 'Double block from 1–3.'),
   light('Light cannon', 'Accept 3–6. Add 1 piercing damage when loaded.'),
   plate('Shield spare', 'Keep standard sockets. Gain 8 hull.');
 

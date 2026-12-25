@@ -48,11 +48,15 @@ The reactor supplies five unstable energy cells. The player sees dice. Keep the 
 - Draw from shuffled twelve-die bags containing two of each face. Show five replacements in order and the opponent's current and next action. Rerolling samples independent faces and leaves the queue alone.
 - Tap a die then a part, or drag it. Tap a loaded die to unload. Each of the three parts has two sockets. Loaded and manually held dice survive rerolls. A roll may repeat a face.
 - Tune within 1–6. Charge the distance from each original face and refund steps back. Rerolling resets that die's baseline. A loaded die must remain legal.
-- Count only loaded dice toward routines. Preview one selected routine, including the option to save it. Each routine fires at most once per duel.
+- Count only loaded dice toward routines. Show one selected routine for Magpie, Anvil and Classic duel. Spark’s Resonance can reuse dice across all matching routines in one attack. Tap a gold routine to skip it this turn. Match the dice again on a later turn to use it. Each routine fires at most once per duel.
 - Resolve the player's attack first. Subtract guard once from the combined Fist total, floor at zero, then add piercing Cannon and routine damage. A knockout prevents retaliation. Otherwise resolve cancellation, protection and hull loss. Replace spent dice in original hand order.
 - Show the final damage to both machines before commitment. Include status ticks, retained protection and core effects when introduced. Opening a forecast or changing a preview spends nothing.
 
-| Starter routine | Loaded pattern | Effect |
+Reserve at least half the usable height below the health bar for the arena. Keep the hand and attack controls stationary during tuning and forecasting. Keep the pattern name and dice visible for each combo throughout the fight. During tuning, hide the title and crest to make room. Use symbols and values in the forecast bubbles. Announce the full move and status names to screen readers. Keep damage on the left and block on the right. Place active symbols in slot order below the totals, followed by status icons and values. Keep individual bonuses on their combo slots. Long-press the robot to inspect abilities, equipment and combo rules.
+
+The table below applies to Classic duel. Each campaign unit has its own [starting parts and combos](awakening.md#selection). The core has one charge per fight from the start of Chapter 1.
+
+| Classic routine | Loaded pattern | Effect |
 | --- | --- | --- |
 | Triple jab | Three alike | +6 damage |
 | Rail shot | Four or more consecutive distinct faces | +12 damage |
@@ -60,7 +64,9 @@ The reactor supplies five unstable energy cells. The player sees dice. Keep the 
 | Hammerfall | Four alike | +14 damage and cancel retaliation |
 | Overdrive | Five alike | +30 damage and cancel retaliation |
 
-Later, let players equip five routines. Candidates include Crossfire (two pairs, a second hit), Quickstep (three consecutive faces, damage and protection), Wild current (five odd, core charge), Stable field (five even, persistent protection), Perfect balance (five totalling 15, repair and damage), Underdog (three ones, piercing damage), Short circuit (two sixes and two ones, Shock) and Versatility (five distinct, recover a spent starter routine). Prevent recovery loops. Measure pattern frequency with tuning and rerolls before pricing effects.
+Each campaign robot equips five routines from the [combo library](awakening.md#combo-library). On tablets, scale the deck within half the available height. Wide windows can put the deck beside the arena.
+
+Future candidates include Crossfire (two pairs, a second hit), Quickstep (three consecutive faces, damage and protection), Wild current (five odd, core charge), Stable field (five even, persistent protection), Perfect balance (five totalling 15, repair and damage), Underdog (three ones, piercing damage), Short circuit (two sixes and two ones, Shock) and Versatility (five distinct, recover a spent starter routine). Prevent recovery loops. Measure pattern frequency with tuning and rerolls before pricing effects.
 
 ## Chassis and cores
 

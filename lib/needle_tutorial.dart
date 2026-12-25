@@ -17,7 +17,16 @@ class Lesson {
 
   static Lesson? forBoard(Fight fight, {int? selected, bool expanded = false}) {
     if (fight.enemy != Enemy.needle || fight.over) return null;
+    final fistName = fight.weaponName(Bay.fist);
+    final gun = fight.weaponName(Bay.cannon);
+    final guard = fight.weaponName(Bay.shield);
     final r = fight.preview;
+    if (fight.powered) {
+      return Lesson(
+        '${fight.unit.core} ready. Attack to use it.',
+        attack: true,
+      );
+    }
     if (r.deal == fight.foe) {
       return const Lesson('Attack now to finish the fight', attack: true);
     }
@@ -28,10 +37,15 @@ class Lesson {
     ]..sort((a, b) => dice[b].value.compareTo(dice[a].value));
     final move = fight.move();
     final active = r.finish;
-    if (free.isEmpty || active != null && r.take == 0) {
+    if (free.isEmpty ||
+        active != null &&
+            r.take == 0 &&
+            !(active == Finish.three &&
+                fight.turn == 0 &&
+                fight.unit == Chassis.anvil)) {
       if (active != null) {
         return Lesson(
-          '${active.title} +${active.damage}. Tap Attack',
+          '${fight.combo(active).title} +${fight.bonus(active)}. Tap Attack',
           attack: true,
         );
       }
@@ -46,7 +60,7 @@ class Lesson {
         selected == null &&
         fight.rerolls == 2) {
       return const Lesson(
-        'No hit this turn. Tap Scan to look ahead.',
+        'No hit this turn. Tap the enemy bubble to look ahead.',
         forecast: true,
       );
     }
@@ -69,11 +83,14 @@ class Lesson {
     }
     final v = dice[i].value;
     if (r.take > 0 && fits(i, Bay.shield)) {
-      final blocked = v < r.take ? v : r.take;
+      final current = fight.loaded(Bay.shield).toList();
+      final value =
+          v + fight.unit.bonus([...current, v]) - fight.unit.bonus(current);
+      final blocked = value < r.take ? value : r.take;
       return Lesson(
         selected == null
             ? 'Tap the $v to block $blocked damage'
-            : 'Tap Shield to block $blocked damage',
+            : 'Tap $guard to block $blocked damage',
         die: i,
         bay: Bay.shield,
       );
@@ -83,13 +100,13 @@ class Lesson {
         move.hit == 0 &&
         fight.tunes > 0 &&
         fight.slots(Bay.cannon).length < 2) {
-      return const Lesson('Tap + to tune 3 into a Cannon 4');
+      return Lesson('Tap + to tune 3 into a $gun 4');
     }
     if (fits(i, Bay.cannon)) {
       return Lesson(
         selected == null && r.block > 0
-            ? 'Blocked! Tap the $v for Cannon'
-            : 'Cannon ignores guard. Load the $v.',
+            ? 'Blocked! Tap the $v for $gun'
+            : '$gun ignores guard. Load the $v.',
         die: i,
         bay: Bay.cannon,
       );
@@ -101,13 +118,14 @@ class Lesson {
         : null;
     if (bay != null) {
       final faces = {...fight.loaded(), v};
-      if (!fight.used.contains(Finish.straight) &&
+      if (fight.deck.contains(Finish.straight) &&
+          !fight.used.contains(Finish.straight) &&
           !fight.hold &&
           [1, 2, 3].any(
             (start) => List.generate(4, (j) => start + j).every(faces.contains),
           )) {
         return Lesson(
-          'Load $v in ${bay == Bay.fist ? "Fist" : "Shield"} for a straight',
+          'Load $v in ${fight.weaponName(bay)} for a straight',
           die: i,
           bay: bay,
         );
@@ -115,8 +133,8 @@ class Lesson {
       if (bay == Bay.fist) {
         return Lesson(
           move.guard == 0
-              ? 'No guard. Load $v in Fist.'
-              : 'Load $v in Fist. Guard absorbs ${move.guard}.',
+              ? 'No guard. Load $v in $fistName.'
+              : 'Load $v in $fistName. Guard absorbs ${move.guard}.',
           die: i,
           bay: bay,
         );
