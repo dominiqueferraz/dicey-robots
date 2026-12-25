@@ -96,9 +96,25 @@ class Yard {
     air.remove(d);
   }
 
-  (Point2, Point2, double, Color)? beam;
+  // Resolve attached beams after both rigs have painted the current pose.
+  // Projectiles use fixed coordinates and leave an independent trail.
+  (Point2, Point2, double, Color) Function()? _beam;
+  (Point2, Point2, double, Color)? get beam => _beam?.call();
+  double? _pulse;
+  void attachedLine(
+    Point2 Function() start,
+    Point2 Function() end,
+    double width,
+    Color color, {
+    double? pulse,
+  }) {
+    _pulse = pulse;
+    _beam = () => (start(), end(), width, color);
+  }
+
   void line(Point2? a, [Point2? b, double? w, Color? f]) {
-    beam = a == null ? null : (a, b!, w!, f!);
+    _pulse = null;
+    _beam = a == null ? null : () => (a, b!, w!, f!);
   }
 
   String caption = '';
@@ -273,12 +289,39 @@ class Yard {
 
   void effects(Canvas c) {
     if (beam case (final a, final b, final w, final f)) {
+      final start = Offset(a.x, -a.y), end = Offset(b.x, -b.y);
       for (final (width, color) in [
-        (w + .2, inkColor),
+        (w * 2.6, f.withAlpha(42)),
+        (w * 1.22, inkColor),
         (w, f),
-        (w * .45, const Color(0xffffffff)),
+        (w * .38, const Color(0xffffffff)),
       ]) {
-        c.drawLine(Offset(a.x, -a.y), Offset(b.x, -b.y), stroke(color, width));
+        c.drawLine(start, end, stroke(color, width));
+      }
+      // Move a soft band of light along the live segment. Drawing into
+      // the line keeps the glow inside its ends, even during recoil.
+      if (_pulse case final phase? when w > .001 && start != end) {
+        final vector = end - start;
+        final center = start + vector * phase;
+        final half = vector * .2;
+        final transparent = f.withAlpha(0);
+        final light = Gradient.linear(
+          center - half,
+          center + half,
+          [transparent, f, const Color(0xffffffff), f, transparent],
+          [0, .35, .5, .65, 1],
+        );
+        for (final (scale, alpha) in [(2.3, 95), (1.1, 255)]) {
+          c.drawLine(
+            start,
+            end,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = w * scale
+              ..color = Color.fromARGB(alpha, 255, 255, 255)
+              ..shader = light,
+          );
+        }
       }
     }
     final outline = stroke(inkColor, .065);

@@ -1,16 +1,23 @@
 part of 'battle.dart';
 
 extension _EnemyMoves on Battle {
+  Point2 get enemyTarget =>
+      me.p['shield']! > .9 ? at(me, 'shield') : at(me, 'hull');
+
   void impact(int damage, double force, String slot) {
-    final point = front(me);
-    land(me, point, damage, force);
+    final point = slot == 'arm' ? at(it, 'fist') : enemyTarget;
+    land(me, point, hitMe(damage), force);
     spill(it, slot, point);
     if (me.p['shield']! != 0) spill(me, 'shield', at(me, 'shield'));
   }
 
   Future<void> strike(EnemyMove action, int damage, double force) async {
-    final p = it.p, reach = Battle.gap - it.reach + .15;
-    camTo(me, .55, 360);
+    final p = it.p, reach = Battle.gap - it.reach + .15 - guardInset;
+    if (action == EnemyMove.drop) {
+      frameLeap();
+    } else {
+      camTo(me, .55, 360);
+    }
     switch (action) {
       case EnemyMove.probe:
         // A short telescoping jab, with no running start.
@@ -22,7 +29,7 @@ extension _EnemyMoves on Battle {
         }, 210);
         await tw(
           p,
-          {'fwd': reach, 'armRx': -1.55, 'foreRx': 0, 'fist': .38},
+          {'fwd': reach, 'armRx': -1.48, 'foreRx': 0, 'fist': .32},
           105,
           'in',
         );
@@ -37,7 +44,8 @@ extension _EnemyMoves on Battle {
         await tw(
           p,
           {
-            'armRx': -1.85,
+            'armRx': -1.94,
+            'fist': .34,
             'foreRx': .65,
             'armLx': -1.35,
             'foreLx': -.65,
@@ -56,7 +64,7 @@ extension _EnemyMoves on Battle {
         }, 340);
         await tw(
           p,
-          {'fwd': reach, 'armRx': -1.62, 'armLx': -1.5, 'twist': .5},
+          {'fwd': reach, 'armRx': -1.51, 'armLx': -1.5, 'twist': .5},
           170,
           'in',
         );
@@ -73,7 +81,8 @@ extension _EnemyMoves on Battle {
             'fwd': reach,
             'crouch': .1,
             'armRx': -1.2,
-            'foreRx': -.6,
+            'foreRx': -.43,
+            'fist': .34,
             'squash': .25,
           },
           150,
@@ -81,15 +90,21 @@ extension _EnemyMoves on Battle {
         );
       case EnemyMove.sweep:
         await tw(p, {
-          'armRx': .7,
-          'foreRx': -.6,
+          'armRx': .62,
+          'foreRx': -.87,
           'twist': -.9,
           'bend': -.2,
           'crouch': .8,
         }, 380);
         await tw(
           p,
-          {'fwd': reach, 'armRx': -1.4, 'foreRx': 0, 'twist': .95, 'bend': .22},
+          {
+            'fwd': reach - .15,
+            'armRx': -1.56,
+            'foreRx': 0,
+            'twist': .75,
+            'bend': .12,
+          },
           210,
           'in',
         );
@@ -99,10 +114,10 @@ extension _EnemyMoves on Battle {
         await tw(
           p,
           {
-            'jump': 1.45,
+            'jump': yard.reduced ? .48 : 1.45,
             'fwd': reach,
             'crouch': .1,
-            'armRx': -2.8,
+            'armRx': yard.reduced ? -2.06 : -2.8,
             'foreRx': .3,
             'armLx': -2.7,
           },
@@ -114,10 +129,10 @@ extension _EnemyMoves on Battle {
           p,
           {
             'jump': 0,
-            'armRx': -1.18,
+            'armRx': -1.74,
             'armLx': -1.18,
             'foreRx': 0,
-            'bend': .55,
+            'bend': .35,
             'crouch': 1.05,
           },
           155,
@@ -143,12 +158,7 @@ extension _EnemyMoves on Battle {
     }
   }
 
-  Future<void> fire(
-    EnemyMove action,
-    int damage,
-    double force,
-    int Function(int) hitMe,
-  ) async {
+  Future<void> fire(EnemyMove action, int damage, double force) async {
     final (color, width, charge, duration) = switch (action) {
       EnemyMove.pierce => (const Color(0xffff7655), .11, 160, 120),
       EnemyMove.draw => (const Color(0xff77ffd5), .18, 220, 510),
@@ -168,33 +178,39 @@ extension _EnemyMoves on Battle {
         'foreLx': 0,
       },
     }, charge);
-    final origin = at(it, 'muzzle'), target = front(me);
+    Point2 muzzle() => at(it, 'muzzle');
     final pulling = action == EnemyMove.draw;
-    yard.star(origin, width * 2);
-    camTo(me, .45, 280);
     if (pulling) {
-      var lastPulse = -1;
+      camHome(280);
       await during(duration, (t) {
-        yard.line(origin, target, width, color);
-        final tick = (t * 10).floor();
-        if (tick == lastPulse) return;
-        lastPulse = tick;
-        for (final offset in [0, .33, .66]) {
-          yard.star(mid(target, origin, (t + offset) % 1), .18);
-        }
+        yard.attachedLine(
+          muzzle,
+          () => enemyTarget,
+          width,
+          color,
+          pulse: 1 - t,
+        );
       });
     } else {
+      yard.star(muzzle(), width * 2);
+      camTo(me, .45, 280);
       await during(action == EnemyMove.pierce ? 75 : 135, (t) {
-        yard.line(origin, mid(origin, target, t), width, color);
+        yard.attachedLine(muzzle, () => enemyTarget, width, color, pulse: t);
       });
     }
-    impact(hitMe(damage), force, 'gun');
+    impact(damage, force, 'gun');
     tw(it.p, {'gun': .4, 'bend': -.16, 'fwd': -width}, 110, 'out');
     await during(pulling ? 100 : duration, (t) {
       final pulse = action == EnemyMove.discharge
           ? 1 + .45 * sin(t * 6 * pi)
           : 1;
-      yard.line(at(it, 'muzzle'), front(me), width * pulse * (1 - t), color);
+      yard.attachedLine(
+        muzzle,
+        () => enemyTarget,
+        width * pulse * (1 - t),
+        color,
+        pulse: action == EnemyMove.discharge ? (3 * t) % 1 : null,
+      );
     });
     yard.line(null);
     await wait(160);
@@ -203,12 +219,18 @@ extension _EnemyMoves on Battle {
   Future<void> defend(EnemyMove action) async {
     switch (action) {
       case EnemyMove.scan:
+        await tw(it.p, {'headX': -.22}, 130);
         await during(540, (t) {
-          it.p['headX'] = t - .5;
-          final target = at(me, 'torso');
-          yard.line(
-            at(it, 'head'),
-            (x: target.x, y: target.y + 1.1 - 2.2 * t),
+          it.p['headX'] = -.22 + .66 * t;
+          Point2 scanTarget() {
+            final upper = mid(at(me, 'head'), at(me, 'hull'), .42);
+            final lower = mid(at(me, 'torso'), at(me, 'root'), .32);
+            return mid(upper, lower, t);
+          }
+
+          yard.attachedLine(
+            () => at(it, 'scanner'),
+            scanTarget,
             .055,
             const Color(0xffff7655),
           );
@@ -217,7 +239,7 @@ extension _EnemyMoves on Battle {
       case EnemyMove.vent:
         await tw(it.p, {'bend': .25, 'crouch': .75}, 210);
         for (var i = 0; i < 3; i++) {
-          yard.smoke(at(it, 'muzzle'), 4, .8, const Color(0xffa3e5df));
+          yard.smoke(at(it, 'vent'), 4, .8, const Color(0xffa3e5df));
           await wait(95);
         }
       case EnemyMove.extract:

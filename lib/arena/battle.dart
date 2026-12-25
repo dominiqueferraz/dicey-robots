@@ -117,6 +117,19 @@ class Battle {
     for (final key in ['shield', 'guardArm', 'life', 'hurt', 'flash'])
       key: lowerGuard && (key == 'shield' || key == 'guardArm') ? 0 : m.p[key]!,
   }, ms);
+  // Begin pulling back during the crouch. Keep room for the weapon at
+  // the apex, then let the ordinary recovery return the camera to rest.
+  void frameLeap() {
+    if (yard.reduced) return;
+    final zoom = ((yard.base / yard.unit - 1.1) / (7.8 - 1.1)).clamp(.64, 1.0);
+    tw(yard.camera, {...Yard.home, 'zoom': zoom}, 360);
+  }
+
+  // An extended guard is closer than the hull. Stop the lunge at its face.
+  double get guardInset => me.p['shield']! > .9
+      ? (at(me, 'shield').x - front(me).x).clamp(.0, .75)
+      : 0;
+
   List<int> vals(Robot m, String slot) => [
     for (final d in m.dice[slot] ?? <Charge>[]) d.v,
   ];
@@ -202,7 +215,8 @@ class Battle {
   }
 
   Future<void> punch(Robot m, int dmg, double k, [String? word = ""]) async {
-    final o = other(m), reach = gap - m.reach + 0.15;
+    final o = other(m),
+        reach = m == it ? .51 - guardInset : gap - m.reach + 0.15;
     camTo(o, 0.9, 460);
     await Future.wait([
       run(m, reach * 0.5, 360),
@@ -234,20 +248,21 @@ class Battle {
         100,
         'in',
       ),
-      tw(m.p, {'fist': 0.5}, 110, 'in'),
+      tw(m.p, {'fist': m == it ? .17 : .5}, 110, 'in'),
     ]);
-    land(
-      o,
-      dmg > 0 ? front(o) : (x: front(o).x + o.dir * 0.3, y: front(o).y),
-      dmg,
-      k,
-      word,
-    );
-    spill(m, arm(m), front(o));
-    if (o == it) {
+    if (m == it) {
+      impact(dmg, k, 'arm');
+    } else {
+      final target = front(o);
+      land(
+        o,
+        dmg > 0 ? target : (x: target.x + o.dir * .3, y: target.y),
+        dmg,
+        k,
+        word,
+      );
+      spill(m, arm(m), target);
       spill(it, 'wall', at(it, 'shield'));
-    } else if (o.p['shield']! != 0) {
-      spill(me, 'shield', at(me, 'shield'));
     }
     await stop(80);
     await wait(170);
@@ -384,21 +399,33 @@ class Battle {
     });
     m.p['flash'] = 0;
     camTo(o, 0.3, 200);
-    final a = at(m, 'muzzle'), b = (x: a.x + 14, y: a.y);
+    Point2 muzzle() => at(m, 'muzzle');
+    Point2 target() => at(o, 'hull');
+    final a = muzzle();
     shake(0.16);
     yard.star(a, 1.2);
-    land(o, front(o), dmg, 1.2);
+    land(o, target(), dmg, 1.2);
     tw(m.p, {'fwd': -0.5, 'bend': -0.16, 'gun': 0.35}, 120, 'out');
     final ride = [
       for (final v in list) yard.hold(FlyingDie(v, 'gold', a.x, a.y, .66)),
     ];
     await during(520, (t) {
-      yard.line(a, b, 0.6 * (1 - t * t) + 0.01, const Color(0xff74f0ff));
+      yard.attachedLine(
+        muzzle,
+        target,
+        .6 * (1 - t * t) + .01,
+        const Color(0xff74f0ff),
+        pulse: t,
+      );
       for (final (i, d) in ride.indexed) {
-        d.values['x'] = a.x + max(0.0, t * 1.5 - i * 0.14) * 11;
+        final progress = (t * 1.7 - i * .14).clamp(0.0, 1.0);
+        final pos = mid(muzzle(), target(), progress);
+        d.values['x'] = pos.x;
+        d.values['y'] = pos.y;
+        d.values['s'] = .66 * min(1.0, (1 - progress) * 5);
         d.values['a'] = t * 9;
       }
-      if (random.nextDouble() < 0.5) yard.sparks(front(o), 2, 1);
+      if (random.nextDouble() < 0.5) yard.sparks(target(), 2, 1);
     });
     yard.line(null);
     ride.forEach(yard.drop);
@@ -461,8 +488,14 @@ class Battle {
     String? word = "",
     List<int>? list,
   ]) async {
-    final o = other(m), reach = gap - m.reach + 0.35;
-    camTo(o, 0.35, 380);
+    final o = other(m),
+        reach = m == it ? .79 - guardInset : gap - m.reach + 0.35;
+    final lowArc = m == it && yard.reduced;
+    if (m == it) {
+      frameLeap();
+    } else {
+      camTo(o, 0.35, 380);
+    }
     if (list != null) {
       m.big = FlyingDie(list[0], 'gold', 0, 0, 0.8);
       tw(m.big!.values, {'s': 1.5}, 420, 'back');
@@ -479,8 +512,8 @@ class Battle {
       m.p,
       {
         'crouch': 0.2,
-        'armRx': -3,
-        'foreRx': -0.5,
+        'armRx': lowArc ? -1.98 : -3,
+        'foreRx': lowArc ? -.18 : -0.5,
         'armLx': -2.4,
         'bend': -0.25,
         'squash': 0.8,
@@ -492,7 +525,13 @@ class Battle {
       tw(m.p, {'fwd': reach}, 560, 'lin'),
       tw(
         m.p,
-        {'jump': list != null ? 1.15 : 1.5},
+        {
+          'jump': lowArc
+              ? .48
+              : list != null
+              ? 1.15
+              : 1.5,
+        },
         300,
         'out',
       ).then((_) => tw(m.p, {'jump': 0}, 260, 'in')),
@@ -500,7 +539,7 @@ class Battle {
         (_) => tw(
           m.p,
           {
-            'armRx': -1.15,
+            'armRx': m == it ? -1.64 : -1.15,
             'foreRx': -0.1,
             'armLx': -0.8,
             'bend': 0.4,
@@ -514,14 +553,15 @@ class Battle {
     ]);
     shake(0.2);
     yard.dust(at(m, 'root'), 18, 1.8);
-    land(o, front(o), dmg, k, word);
-    if (list != null) {
-      m.big = null;
-      yard.dice(front(o), list, 'gold', 1.2);
+    if (m == it) {
+      impact(dmg, k, 'arm');
     } else {
-      spill(m, arm(m), front(o));
-      if (o == me && me.p['shield']! != 0) {
-        spill(me, 'shield', at(me, 'shield'));
+      land(o, front(o), dmg, k, word);
+      if (list != null) {
+        m.big = null;
+        yard.dice(front(o), list, 'gold', 1.2);
+      } else {
+        spill(m, arm(m), front(o));
       }
     }
     await stop(120);
@@ -658,6 +698,14 @@ class Battle {
     initialized = true;
   }
 
+  int hitMe(int damage) {
+    final applied = min(hp, damage);
+    hp -= applied;
+    onHealth(hp, foe);
+    if (hp > 0 && hp < me.maxHull / 2) shed(me);
+    return applied;
+  }
+
   Future<void> play(Fight fight) async {
     // Snapshot everything before the first await. The caller commits immediately.
     final r = fight.preview,
@@ -688,9 +736,9 @@ class Battle {
       if (foe > 0 && foe < it.maxHull / 2) shed(it);
     }
 
-    if (r.shield > 0 || combos.any((f) => f.combo.blocks)) {
-      tw(me.p, {'shield': 1}, 380);
-    }
+    final raisingShield = r.shield > 0 || combos.any((f) => f.combo.blocks)
+        ? tw(me.p, {'shield': 1}, 380)
+        : null;
     if (guard > 0) {
       await tw(
         it.p,
@@ -765,24 +813,18 @@ class Battle {
         'foreLx': it.rest['foreLx']!,
       }, 240);
     }
+    // The attacking pose uses the projected position of the raised guard.
+    if (raisingShield != null) await raisingShield;
     if (combos.any((f) => f.combo.stuns)) {
       await stagger(it);
     } else if (move.hit == 0) {
       await defend(move.action);
     } else {
       final n = r.take, k = .5 + n / 16;
-      int hitMe(int d) {
-        final q = min(hp, d);
-        hp -= q;
-        onHealth(hp, foe);
-        if (hp > 0 && hp < me.maxHull / 2) shed(me);
-        return q;
-      }
-
       if (move.action == EnemyMove.cannon) {
         await shell(it, r.block, hitMe);
       } else if (move.action.ranged) {
-        await fire(move.action, n, k, hitMe);
+        await fire(move.action, n, k);
       } else {
         switch (move.action) {
           case EnemyMove.slam:
@@ -792,7 +834,6 @@ class Battle {
           default:
             await strike(move.action, n, k);
         }
-        hitMe(n);
         await back(it);
       }
       if (hp == 0) {

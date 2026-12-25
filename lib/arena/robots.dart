@@ -10,7 +10,7 @@ const steel = Color(0xff48595a),
     joint = Color(0xff243336),
     ivory = Color(0xfff4d6a5),
     amber = Color(0xffffbc43);
-const line = .032;
+const line = .017;
 typedef Point2 = ({double x, double y});
 typedef View = ({double x, double y, double s});
 typedef Pose = Map<String, double>;
@@ -107,7 +107,7 @@ void die(
       Paint()..color = look == 'gold' ? const Color(0xffffffff) : inkColor,
     );
   }
-  c.drawRRect(square, stroke(inkColor, min(line, s * .16) * 2));
+  c.drawRRect(square, stroke(inkColor, min(.032, s * .16) * 2));
   c.restore();
 }
 
@@ -117,6 +117,7 @@ class _Rig {
     required this.l2,
     required this.foot,
     required this.stance,
+    this.hipOffset = .21,
     required this.sx,
     required this.farX,
     required this.sy,
@@ -134,13 +135,73 @@ class _Rig {
     this.front,
     this.shieldPose,
   });
-  final double l1, l2, foot, stance, sx, farX, sy, hx, hy, reach;
+  final double l1, l2, foot, stance, hipOffset, sx, farX, sy, hx, hy, reach;
   final Pose rest;
   final void Function() thigh, shin, shoe, body, head, armR;
   final void Function(double, double) armL;
   final void Function()? front;
   final List<double> Function()? shieldPose;
 }
+
+// One translucent swatch for the whole cast. The shader samples in the
+// plate's local coordinates so the grain follows every moving part.
+Paint _paintWear() {
+  const size = 256;
+  final random = Random(47);
+  double unit() => random.nextDouble();
+  Offset point() => Offset(unit() * size, unit() * size);
+  final recorder = PictureRecorder();
+  final canvas = Canvas(recorder);
+  for (final color in const [Color(0x21150e0c), Color(0x10ffdda1)]) {
+    for (final (count, scale) in [(14000, 1.2), (750, 3.0), (80, 8.0)]) {
+      canvas.drawPoints(
+        PointMode.points,
+        List.generate(count, (_) => point()),
+        stroke(color.withValues(alpha: color.a / sqrt(scale)), scale),
+      );
+    }
+  }
+  // Broken scratches, with a fine edge of exposed primer.
+  for (var i = 0; i < 105; i++) {
+    final start = point();
+    final step = Offset.fromDirection(unit() * pi, 1 + unit() * 4);
+    final end = start + step;
+    final nick = end + step * .68 + Offset(-step.dy, step.dx) * .37;
+    canvas.drawLine(
+      start + const Offset(0, 1),
+      end + const Offset(0, 1),
+      stroke(const Color(0x53ffcf8b), .8),
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(start.dx, start.dy)
+        ..lineTo(end.dx, end.dy)
+        ..lineTo(nick.dx, nick.dy)
+        ..lineTo(end.dx - 1, end.dy + 1)
+        ..close(),
+      Paint()..color = const Color(0x9a26150e),
+    );
+    canvas.drawCircle(
+      nick + const Offset(1, 2),
+      unit(),
+      Paint()..color = const Color(0x83160e0c),
+    );
+  }
+  final picture = recorder.endRecording();
+  final tile = picture.toImageSync(size, size);
+  picture.dispose();
+  final shader = ImageShader(
+    tile,
+    TileMode.repeated,
+    TileMode.repeated,
+    Matrix4.diagonal3Values(1 / 148, 1 / 148, 1).storage,
+    filterQuality: FilterQuality.medium,
+  );
+  tile.dispose();
+  return Paint()..shader = shader;
+}
+
+final _wear = _paintWear();
 
 class Robot {
   Robot(String name, {this.kit = '', this.maxHull = 100, this.profile}) {
@@ -237,28 +298,44 @@ class Robot {
   }
 
   void part(Shape pts, Color fill, [double r = .024]) {
+    paintPanel(path(pts, r), fill);
+  }
+
+  // Keep the warm sky reflection above the cooler underpainting when an
+  // arm rotates. A narrow ink wash gathers along the lower edge.
+  void paintPanel(Path shape, Color fill) {
     final base = tone(fill), matrix = c.getTransform();
-    final angle = atan2(matrix[1], matrix[5]), dx = sin(angle), dy = cos(angle);
-    var lo = double.infinity, hi = -lo;
-    for (final [x, y] in pts) {
-      final z = x * dx - y * dy;
-      lo = min(lo, z);
-      hi = max(hi, z);
-    }
-    final rim = min(.16, .034 / (hi - lo)),
-        light = Color.lerp(base, const Color(0xffffe3b5), .62)!,
-        dark = Color.lerp(base, inkColor, .24)!;
-    final shape = path(pts, r);
+    final angle = atan2(matrix[1], matrix[5]);
+    final axis = Offset(sin(angle), cos(angle));
+    final bounds = shape.getBounds();
+    final radius =
+        (axis.dx.abs() * bounds.width + axis.dy.abs() * bounds.height) / 2;
+    final reach = axis * radius;
+    final rim = min(.13, .013 / max(.01, radius * 2));
+    final light = Color.lerp(base, const Color(0xffffd6a0), .48)!;
+    final wash = Color.lerp(base, const Color(0xff100f1b), .42)!;
     c.drawPath(
       shape,
       Paint()
         ..shader = Gradient.linear(
-          Offset(dx * lo, dy * lo),
-          Offset(dx * hi, dy * hi),
-          [light, light, base, base, dark, dark],
-          [0, rim, rim, .69, .69, 1],
+          bounds.center - reach,
+          bounds.center + reach,
+          [
+            light,
+            light,
+            Color.lerp(base, light, .34)!,
+            base,
+            Color.lerp(base, wash, .35)!,
+            wash,
+          ],
+          [0, rim, rim + .012, .36, .72, 1],
         ),
     );
+    if (bounds.longestSide > .22 && p['flash']! == 0) c.drawPath(shape, _wear);
+    if (bounds.longestSide > .5) {
+      // A dark, soft inner lip where one panel overlaps the next.
+      c.drawPath(shape, stroke(const Color(0x3b160f15), .032));
+    }
     c.drawPath(shape, stroke(inkColor, line));
   }
 
@@ -269,8 +346,19 @@ class Robot {
     [x, y + h],
   ];
   void disc(double x, double y, double r, Color fill, [double width = line]) {
-    c.drawCircle(Offset(x, -y), r, Paint()..color = tone(fill));
-    if (width > 0) c.drawCircle(Offset(x, -y), r, stroke(inkColor, width));
+    final center = Offset(x, -y);
+    final paint = Paint()..color = tone(fill);
+    if (r > .11 && fill != inkColor) {
+      paint.shader = Gradient.radial(
+        center + Offset(-r * .23, -r * .35),
+        r * 1.42,
+        [tone(fill), Color.lerp(tone(fill), inkColor, .45)!],
+        [.33, 1],
+      );
+      paint.color = const Color(0xffffffff);
+    }
+    c.drawCircle(center, r, paint);
+    if (width > 0) c.drawCircle(center, r, stroke(inkColor, width));
   }
 
   void bar(double x, double y, double a, double b, double w, Color fill) {
@@ -290,9 +378,16 @@ class Robot {
     for (var i = 0; i < xy.length; i += 2) [xy[i], xy[i + 1]],
   ];
   void plate(Color color, List<double> xy) => part(vertices(xy), color, .016);
-  void facet(Color color, List<double> xy) =>
-      c.drawPath(path(vertices(xy), .008), Paint()..color = tone(color));
-  void seam(Color color, List<double> xy) => ink(vertices(xy), .022, color);
+  void facet(Color color, List<double> xy) {
+    final shape = path(vertices(xy), .008);
+    c.drawPath(shape, Paint()..color = tone(color));
+    if (shape.getBounds().longestSide > .34 && p['flash']! == 0) {
+      c.drawPath(shape, _wear);
+    }
+  }
+
+  void seam(Color color, List<double> xy) =>
+      ink(vertices(xy), .012, tone(color));
   void beacon(double x, double y, double r, Color color) {
     final center = Offset(x, -y);
     c.drawCircle(
@@ -501,7 +596,7 @@ class Robot {
     final legs = [
       for (final side in [-1, 1]) _Leg(o, p, side),
     ];
-    final ground = max(legs.first.low, legs.last.low) + o.foot,
+    final ground = min(legs.first.height, legs.last.height),
         hip = ground + p['jump']!;
     final sq = 1 + p['squash']! * .12 + breath * .008;
     mark('root', 0, 0);
@@ -513,23 +608,18 @@ class Robot {
     }
 
     footprint(.1, -.065, 1.21, .155, .38 / (1 + p['jump']!));
-    for (final (i, q) in legs.indexed) {
-      final length = q.low + o.foot,
-          lift = (ground - length) * min(1.0, p['stride']!.abs() * 2);
-      q.stretch = (ground - lift - (i == 1 ? .13 : 0)) / length;
-      final toe = -o.l1 * sin(q.th) - o.l2 * sin(q.th + q.kn);
+    void leg(_Leg q) {
+      q.plant(o, ground);
       footprint(
-        (i == 1 ? .23 + .88 * toe : -.2 + toe) + .1,
-        i == 1 ? -.13 : 0,
+        q.x + q.toe + .1,
+        -q.deck,
         .52,
         .069,
-        .78 / (1 + 6 * (lift + p['jump']!)),
+        .78 / (1 + 6 * (q.lift + p['jump']!)),
       );
-    }
-    void leg(_Leg q, double x) {
       c.save();
-      c.translate(x, -hip);
-      c.scale(1, q.stretch);
+      c.translate(q.x, -hip);
+      c.scale(q.size);
       at(0, 0, q.th, () {
         o.thigh();
         at(0, -o.l1, q.kn, () {
@@ -551,11 +641,7 @@ class Robot {
     }
 
     far = true;
-    c.save();
-    c.translate(.23, 0);
-    c.scale(.88, 1);
-    leg(legs.last, 0);
-    c.restore();
+    leg(legs.last);
     torso();
     final shoulder = o.farX - p['twist']! * .24;
     at(shoulder, o.sy, 0, () {
@@ -563,14 +649,14 @@ class Robot {
       if (shield != null) {
         o.armL(shield[0] - shoulder, shield[1] - o.sy);
       } else {
-        c.scale(.88, .91);
+        c.scale(.92);
         c.rotate(p['armLx']! - p['bend']! * .5 + breath * .02);
         o.armL(0, 0);
       }
     });
     far = false;
     c.restore();
-    leg(legs.first, -.2);
+    leg(legs.first);
     torso();
     o.body();
     if (kit == 'plate') {
@@ -608,12 +694,30 @@ class Robot {
   }
 }
 
+// Set the footprints first. A shared hip height lets both knees flex
+// without stretching the shin plates or turning round bearings into ovals.
 class _Leg {
-  _Leg(_Rig o, Pose p, int side) {
+  _Leg(_Rig o, Pose p, int side)
+    : x = side * o.hipOffset,
+      deck = side == 1 ? .13 : 0,
+      size = side == 1 ? .94 : 1 {
     final phase = p['phase']! + (side == 1 ? pi : 0);
-    th = -p['crouch']! * .75 - side * o.stance - sin(phase) * p['stride']!;
-    kn = p['crouch']! * 1.35 + max(0.0, cos(phase)) * p['stride']! * 1.2 + .1;
-    low = o.l1 * cos(th) + o.l2 * cos(th + kn);
+    final stride = p['stride']!;
+    final length = (o.l1 + o.l2) * size;
+    toe = length * (side * sin(o.stance) + .62 * sin(phase) * stride);
+    lift = max(0.0, cos(phase)) * stride * .82;
+    final drop = sqrt(length * length - toe * toe);
+    height = deck + lift + size * o.foot + drop * cos(.08 + .65 * p['crouch']!);
   }
-  late final double th, kn, low, stretch;
+
+  final double x, deck, size;
+  late final double toe, lift, height, th, kn;
+
+  void plant(_Rig o, double ground) {
+    final down = ground - deck - lift - size * o.foot;
+    final a = o.l1 * size, b = o.l2 * size;
+    final cosine = (toe * toe + down * down - a * a - b * b) / (2 * a * b);
+    kn = acos(cosine.clamp(-1, 1));
+    th = -atan2(toe, down) - atan2(b * sin(kn), a + b * cos(kn));
+  }
 }

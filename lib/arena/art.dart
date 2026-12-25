@@ -246,6 +246,7 @@ extension _Art on Robot {
           .24,
           1.18,
         ]);
+        mark('hull', .38, 1.24);
         seam(steel, [-.14, .77, .02, .69, .25, .78]);
         seam(steel, [-.15, .66, .02, .58, .21, .68]);
         plate(steel, [.08, 1.36, .23, 1.69, .42, 1.65, .46, 1.39]);
@@ -876,6 +877,7 @@ extension _Art on Robot {
         facet(goldShade, [.13, .75, .67, .91, .65, .75, .26, .53]);
         seam(trim, [.12, 1.26, .37, 1.22, .63, 1.08]);
         plate(carbon, [.16, 1.12, .63, 1, .57, .86, .28, .81]);
+        mark('hull', .44, .96);
         seam(charge, [.29, 1.02, .53, .96, .38, .91]);
       },
       head: () {
@@ -971,7 +973,7 @@ extension _Art on Robot {
               part(box(-.233, -1.19 - .075 * i, .466, .042), arc, .01);
             }
             barrelSleeve(0, -1.47, 0);
-            mark('muzzle', 0, -1.4);
+            mark('muzzle', 0, kit == 'light' ? -1.5 : -1.39);
             mark('cannon', 0, -.63);
           });
           turbine(0, 0, .16, p['life']! != 0);
@@ -1016,10 +1018,52 @@ extension _Art on Robot {
     );
   }
 
+  // In local space the opponent is always to the right. Project the
+  // shield out from its grip, leaving the near edge visible behind the
+  // face. The face, sockets and impact anchor inherit the same transform.
+  void shieldPlane(Color rim, Color highlight, double guard) {
+    final width = .61 - .08 * guard;
+    final depth = .24 + .035 * guard;
+    c.translate(depth / 2, .018);
+    skew(width, -.17, 1);
+    final back = -depth / width;
+    final rise = .04 - .17 * back;
+    plate(rim, [
+      back - .34,
+      .66 + rise,
+      back,
+      1 + rise,
+      0,
+      1,
+      -.33,
+      -.58,
+      0,
+      -1,
+      back,
+      -1 + rise,
+      back - .34,
+      -.58 + rise,
+    ]);
+    facet(highlight, [
+      back - .32,
+      .65 + rise,
+      back,
+      .97 + rise,
+      0,
+      .97,
+      -.32,
+      .65,
+    ]);
+    for (final y in [-.48, .47]) {
+      seam(inkColor, [back - .33, y + rise, -.31, y]);
+      seam(highlight, [back - .31, y + rise + .035, -.32, y + .035]);
+    }
+  }
+
   _Rig anvil(bool player) {
-    final blue = const Color(0xff406773),
-        navy = const Color(0xff253f4a),
-        edge = const Color(0xff849da0);
+    final blue = const Color(0xff42606a),
+        navy = const Color(0xff263741),
+        edge = const Color(0xff8c9990);
     void cassette(
       List<Charge> dice,
       double x,
@@ -1051,9 +1095,10 @@ extension _Art on Robot {
       l1: .83,
       l2: .94,
       foot: .23,
-      stance: .39,
-      sx: -.49,
-      farX: .62,
+      stance: .34,
+      hipOffset: .31,
+      sx: -.58,
+      farX: .69,
       sy: 1.22,
       hx: .42,
       hy: 1.57,
@@ -1216,8 +1261,9 @@ extension _Art on Robot {
         // together so all three share the same elliptical cross section.
         c.save();
         c.translate(.51, -.91);
-        skew(.74, -.085, 1);
+        skew(.67, -.14, 1);
         c.translate(-.54, .91);
+        mark('hull', .54, .91);
         disc(.54, .91, .28, inkColor);
         disc(.54, .91, .235, navy, 0);
         disc(.54, .91, .206, steel, 0);
@@ -1424,6 +1470,7 @@ extension _Art on Robot {
         mark('armR', 0, 0);
         bar(0, 0, 0, -.83, .35, steel);
         at(0, -.83, p['foreRx']!, () {
+          c.scale(.92, 1);
           bar(0, 0, 0, -.9 - p['fist']!, .34, steel);
           at(0, -p['fist']!, 0, () {
             part(box(-.31, -1.59, .62, .56), steel, .11);
@@ -1523,23 +1570,11 @@ extension _Art on Robot {
       front: () {
         final [sx, sy, turn] = _rig.shieldPose!();
         at(sx, sy, turn, () {
-          skew(.84 + .08 * p['guardArm']!, -.095, .96);
-          plate(joint, [
-            -.6,
-            .81,
-            -.36,
-            1.14,
-            -.09,
-            1.23,
-            .02,
-            -1.27,
-            -.32,
-            -1.15,
-            -.56,
-            -.81,
-          ]);
-          facet(steel, [-.55, .78, -.35, 1.08, -.34, .44, -.54, .28]);
-          seam(steel, [-.54, -.5, -.37, -.61]);
+          c.scale(1, .96);
+          final guard = player ? p['shield']! : p['guardArm']!;
+          c.scale(1, 1.25);
+          shieldPlane(navy, edge, guard);
+          c.scale(1, .8);
           plate(steel, [
             -.4,
             .97,
@@ -1648,7 +1683,7 @@ extension _Art on Robot {
   }
 
   // Invaders use the same pose channels, impact anchors and projected plate
-  // highlights as the human rigs. Their lower links hover clear in the ground.
+  // highlights as the human rigs. Rigid links meet at the pivots beneath the blades.
   _Rig invader(String kind) {
     final collector = kind == 'collector',
         needle = kind == 'needle',
@@ -1666,7 +1701,145 @@ extension _Art on Robot {
             ? const Color(0xff8bc5af)
             : const Color(0xffc9997a),
         lens = const Color(0xffff6d48);
-    void blade(double length) {
+    // The reservoir painting pairs worn enamel with terracotta ribs and
+    // dark iron. Keep each unit's own paint visible between those layers.
+    const enamel = Color(0xffe6bf89), rust = Color(0xffa14d32);
+    final rib = switch (kind) {
+      'siphon' => const Color(0xff32787a),
+      'clasp' => const Color(0xff86494a),
+      'collector' => const Color(0xffb15635),
+      _ => rust,
+    };
+    void panel(Path outline, Color color) {
+      outline.close();
+      paintPanel(outline, color);
+    }
+
+    // Chips belong to the plate so they stay put as the joint moves.
+    void chip(double x, double y) {
+      at(x, y, 0, () {
+        facet(joint, [-.045, .014, -.015, .003, .007, .023, -.006, -.018]);
+        disc(.027, -.032, .009, joint, 0);
+      });
+    }
+
+    void carapace() {
+      final breadth = collector
+          ? 1.22
+          : kind == 'clasp'
+          ? 1.12
+          : 1.0;
+      c.save();
+      c.scale(breadth, 1);
+      // A curved steel belly under the original pointed breastplate.
+      part(
+        [
+          [-.79, .04],
+          [-.54, .49],
+          [-.15, .68],
+          [.56, .49],
+          [.82, .04],
+          [.64, -.37],
+          [.09, -.87],
+          [-.51, -.58],
+          [-.74, -.34],
+        ],
+        shell,
+        .31,
+      );
+      panel(
+        Path()
+          ..moveTo(-.74, -.07)
+          ..quadraticBezierTo(-.36, -.39, .07, -.37)
+          ..quadraticBezierTo(-.24, .27, .12, .78)
+          ..quadraticBezierTo(-.86, .54, -.74, -.07),
+        joint,
+      );
+      // Overlapping bands wrap from the spine towards the lens.
+      for (var i = 0; i < 3; i++) {
+        at(-.7 + i * .085, .19 - i * .21, 0, () {
+          panel(
+            Path()
+              ..moveTo(0, 0)
+              ..quadraticBezierTo(.31, -.04, .59, .25)
+              ..lineTo(.62, .43)
+              ..quadraticBezierTo(.33, .12, .024, .14),
+            i == 1 ? shell : rib,
+          );
+          c.drawPath(
+            Path()
+              ..moveTo(.045, .024)
+              ..quadraticBezierTo(.29, .01, .52, .212),
+            stroke(tone(edge), .013),
+          );
+          disc(.105, -.067, .022, joint, 0);
+        });
+      }
+      // Rolled upper shell, with a shaded lip above the recessed optic.
+      panel(
+        Path()
+          ..moveTo(-.79, -.035)
+          ..cubicTo(-.72, -.66, -.07, -.94, .57, -.47)
+          ..lineTo(.76, -.16)
+          ..quadraticBezierTo(.04, -.59, -.34, -.11)
+          ..lineTo(-.42, .015),
+        enamel,
+      );
+      panel(
+        Path()
+          ..moveTo(-.78, -.042)
+          ..quadraticBezierTo(-.5, -.23, -.35, -.17)
+          ..lineTo(-.42, .015),
+        edge,
+      );
+      c.drawPath(
+        Path()
+          ..moveTo(-.72, -.2)
+          ..quadraticBezierTo(-.48, -.66, -.01, -.613),
+        stroke(tone(ivory), .012),
+      );
+      c.drawPath(
+        Path()
+          ..moveTo(-.25, -.615)
+          ..quadraticBezierTo(-.43, -.51, -.49, -.188),
+        stroke(inkColor, .009),
+      );
+      chip(-.53, .192);
+      chip(-.32, .38);
+      chip(-.264, .59);
+      chip(.31, .458);
+      chip(.18, .55);
+      disc(-.595, .247, .032, steel, .012);
+      c.restore();
+
+      // Project the complete bezel, including its bolts and glass.
+      c.save();
+      c.translate(.29, 0);
+      skew(needle ? .72 : .81, -.14, 1);
+      mark('hull', .1, 0);
+      disc(0, 0, .49, inkColor);
+      disc(.018, 0, .446, shell, 0);
+      disc(.042, 0, .369, edge, .02);
+      disc(.067, 0, .314, joint, .021);
+      for (var i = 0; i < 6; i++) {
+        final angle = i * pi / 3;
+        disc(.015 + .406 * cos(angle), .406 * sin(angle), .022, enamel, .01);
+      }
+      final live = p['life']! != 0;
+      disc(.1, 0, .222, live ? const Color(0xffbe5429) : steel, .018);
+      if (live) {
+        disc(.12, .014, .145, const Color(0xffffa149), 0);
+        disc(.155, .075, .052, ivory, 0);
+        seam(ivory, [.045, .13, .08, .146, .12, .15]);
+        beacon(.12, 0, .39, lens);
+      }
+      c.restore();
+    }
+
+    // Only the free blades come to a point. A load-bearing blade
+    // ends at the centre of the next joint in the chain.
+    void blade(double length, {bool link = false}) {
+      if (link) bar(0, 0, 0, -length, .19, joint);
       plate(shell, [
         -.14,
         .12,
@@ -1674,8 +1847,7 @@ extension _Art on Robot {
         .03,
         .21,
         -length * .53,
-        -.14,
-        -length,
+        if (link) ...[.105, -length, -.105, -length] else ...[-.14, -length],
         -.04,
         -length * .54,
       ]);
@@ -1684,39 +1856,58 @@ extension _Art on Robot {
         -.04,
         .18,
         -length * .53,
-        -.11,
+        link ? .065 : -.11,
         -length * .92,
         .06,
         -length * .49,
       ]);
       seam(inkColor, [-.06, -.09, .1, -length * .48]);
-      bearing(0, 0, .11, lens);
+      if (link) {
+        part(
+          [
+            [-.15, -.14],
+            [.13, -.12],
+            [.205, -.36],
+            [.135, -.53],
+            [-.115, -.43],
+          ],
+          rib,
+          .075,
+        );
+        seam(edge, [-.083, -.167, .074, -.163, .14, -.327]);
+        disc(-.078, -.22, .021, joint, .008);
+        chip(.092, -.43);
+        bar(-.064, -.47, -.058, -length + .105, .045, steel);
+        seam(edge, [-.067, -.51, -.064, -length + .16]);
+      }
+      bearing(0, 0, link ? .137 : .11, link ? edge : lens);
     }
 
     return _Rig(
       l1: .87,
       l2: .84,
       foot: .38,
-      stance: .33,
-      sx: -.48,
+      stance: needle ? .28 : .33,
+      hipOffset: needle ? .30 : .21,
+      sx: needle ? -.54 : -.48,
       sy: 1.02,
-      farX: .43,
-      hx: .16,
+      farX: needle ? .52 : .43,
+      hx: needle ? .23 : .16,
       hy: 1.51,
       reach: 3.45,
       rest: {
         'crouch': .36,
         'bend': .04,
-        'armLx': -1.02,
-        'foreLx': -.51,
+        'armLx': -.78,
+        'foreLx': -.94,
         'armRx': .5,
         'foreRx': -1.3,
       },
       thigh: () {
-        blade(.91);
+        blade(.87, link: true);
       },
       shin: () {
-        blade(.78);
+        blade(.84, link: true);
       },
       shoe: () {
         // Articulated talons continue the blade shins down to the deck.
@@ -1775,38 +1966,20 @@ extension _Art on Robot {
             () => blade(needle ? .92 : 1.32),
           );
         }
-        plate(shell, [
-          -.69,
-          y + .13,
-          -.18,
-          y + .67,
-          .57,
-          y + .48,
-          .81,
-          y,
-          .08,
-          y - .87,
-          -.61,
-          y - .38,
-        ]);
-        facet(edge, [
-          -.65,
-          y + .14,
-          -.18,
-          y + .63,
-          .53,
-          y + .46,
-          -.09,
-          y + .42,
-        ]);
-        facet(joint, [.73, y, .12, y - .74, -.14, y - .1]);
-        disc(.22, y, .47, inkColor);
-        disc(.22, y, .34, edge);
-        disc(.27, y, .29, joint);
-        disc(.32, y, .18, lens);
-        beacon(.33, y, .57, lens);
+        at(0, y, 0, carapace);
+        if (siphon) {
+          // Vent exhausts through the upper back while the gun is stowed.
+          at(-.56, 1.26, -.42, () {
+            part(box(-.18, -.16, .36, .29), joint, .04);
+            for (final h in [-.09, 0.0, .09]) {
+              seam(edge, [-.125, h, .125, h]);
+            }
+            mark('vent', 0, .13);
+          });
+        }
         // A dorsal launcher straddles the back ridge, clear in the eye and guard.
-        at(-.76 - p['gun']!, 1.98, 0, () {
+        at(-.59 - p['gun']! * .5, 2.08, 0, () {
+          const emitter = 1.54;
           final rounds = dice['gun'] ?? <Charge>[];
           if (rounds.isNotEmpty || p['gun']! != 0) {
             bar(.24, -.61, -.075, -.14, .21, steel);
@@ -1859,7 +2032,7 @@ extension _Art on Robot {
               ]);
               seam(edge, [.7, .168 * side, 1.45, .082 * side]);
             }
-            seam(lens, [.99, 0, 1.54, 0]);
+            seam(lens, [.99, 0, emitter, 0]);
             if (rounds.length == 1) {
               for (final side in [-1, 1]) {
                 final x = -.04 + side * .3;
@@ -1903,22 +2076,53 @@ extension _Art on Robot {
               .472,
             );
           }
-          mark('muzzle', 1.65, 0);
+          mark('muzzle', emitter, 0);
         });
       },
       head: () {
-        plate(shell, [-.51, .46, .13, .18, .63, -.1, -.21, -.13]);
-        facet(edge, [-.47, .41, .13, .15, .22, .08, -.11, .12]);
-        seam(lens, [.05, .01, .44, -.05]);
+        bar(-.15, -.23, -.15, .08, .18, joint);
+        bar(-.09, -.2, .13, .06, .055, steel);
+        plate(joint, [-.51, .46, .13, .18, .63, -.1, -.21, -.13]);
+        panel(
+          Path()
+            ..moveTo(-.51, -.46)
+            ..quadraticBezierTo(.04, -.32, .63, .1)
+            ..lineTo(.06, -.016)
+            ..lineTo(-.25, .018),
+          rib,
+        );
+        facet(edge, [-.44, .41, -.06, .252, .31, .065, -.12, .225]);
+        plate(enamel, [-.47, .416, -.09, .19, .025, .035, -.22, -.105]);
+        chip(-.223, .129);
+        disc(-.156, .043, .027, joint, 0);
+        seam(lens, [.05, -.025, .44, -.069]);
+        if (needle) mark('scanner', .44, -.069);
       },
       armL: (_, _) {
-        blade(.94);
+        blade(.88, link: true);
         at(0, -.88, p['foreLx']!, () => blade(.96));
       },
       armR: () {
         mark('armR', 0, 0);
-        blade(.95);
+        blade(.85, link: true);
+        // A small shoulder cap follows the arm instead of the torso.
+        part(
+          [
+            [-.23, .01],
+            [-.16, .215],
+            [.12, .235],
+            [.28, .02],
+            [.21, -.32],
+            [.05, -.21],
+            [-.195, -.19],
+          ],
+          enamel,
+          .146,
+        );
+        bearing(0, 0, .118, edge);
+        chip(.144, .064);
         at(0, -.85, p['foreRx']!, () {
+          if (needle) c.scale(.86, 1);
           bar(0, 0, 0, -.95 - p['fist']!, .22, steel);
           at(0, -p['fist']!, 0, () {
             final strike = dice['arm'] ?? <Charge>[];
@@ -1942,30 +2146,22 @@ extension _Art on Robot {
               -.28,
             ]);
             for (final side in [-1, 1]) {
-              at(
-                side * .27,
-                -1.085,
-                side * (needle ? .22 : .36),
-                () => blade(needle ? .83 : .67),
+              at(side * .27, -1.085, side * (needle ? .22 : .36), () {
+                c.scale(side.toDouble(), 1);
+                blade(needle ? .83 : .67);
+              });
+              panel(
+                Path()
+                  ..moveTo(side * .16, -.055)
+                  ..quadraticBezierTo(side * .67, .135, side * .423, .97)
+                  ..lineTo(side * .275, 1.02)
+                  ..quadraticBezierTo(side * .46, .34, side * .16, -.055),
+                shell,
               );
-              plate(shell, [
-                side * .16,
-                .055,
-                side * .35,
-                -.045,
-                side * .535,
-                -.48,
-                side * .423,
-                -.97,
-                side * .275,
-                -1.02,
-                side * .354,
-                -.51,
-              ]);
               facet(edge, [
                 side * .286,
                 -.012,
-                side * .49,
+                side * .462,
                 -.49,
                 side * .412,
                 -.69,
@@ -2012,11 +2208,13 @@ extension _Art on Robot {
       },
       front: () {
         final wall = dice['wall'] ?? <Charge>[];
-        at(1.055 + .455 * p['guardArm']!, .44 + .16 * p['guardArm']!, 0, () {
+        final reach = needle ? 1.21 : 1.34;
+        at(reach + .455 * p['guardArm']!, .44 + .16 * p['guardArm']!, 0, () {
           if (wall.isNotEmpty) {
             // The guard grows from the chest on an articulated rib.
-            bar(-.58, -.132, -.31, .083, .13, joint);
+            bar(-.66, -.132, -.15, .083, .13, joint);
             bearing(-.56, -.117, .083, edge);
+            shieldPlane(joint, edge, p['guardArm']!);
             final span = collector
                 ? .54
                 : needle
