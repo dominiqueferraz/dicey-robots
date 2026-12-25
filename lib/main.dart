@@ -1397,28 +1397,31 @@ class _BoardState extends State<Board> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (!editing)
-                      SizedBox(
-                        height: compact ? 23 : 32,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              CustomPaint(
-                                painter: Crest(ready ? accent : null),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(6),
-                                  child: MechIcon(comboPart(f), size: 27),
+                      Transform.translate(
+                        offset: Offset(0, compact ? -2 : -3),
+                        child: SizedBox(
+                          height: compact ? 23 : 32,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CustomPaint(
+                                  painter: Crest(ready ? accent : null),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(6),
+                                    child: MechIcon(comboPart(f), size: 27),
+                                  ),
                                 ),
-                              ),
-                              if (ready) const SizedBox(width: 4),
-                              if (ready)
-                                label(
-                                  '+${s.bonus(f)}',
-                                  size: 20,
-                                  color: accent,
-                                ),
-                            ],
+                                if (ready) const SizedBox(width: 4),
+                                if (ready)
+                                  label(
+                                    '+${s.bonus(f)}',
+                                    size: 20,
+                                    color: accent,
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -1650,8 +1653,11 @@ class _BoardState extends State<Board> {
                     _header(r, limits.maxHeight < 630),
                     Expanded(
                       child: LayoutBuilder(
-                        builder: (context, playArea) =>
-                            _playArea(r, playArea.biggest),
+                        builder: (context, playArea) => _playArea(
+                          r,
+                          playArea.biggest,
+                          limits.maxWidth > limits.maxHeight,
+                        ),
                       ),
                     ),
                   ],
@@ -1710,9 +1716,10 @@ class _BoardState extends State<Board> {
     ),
   );
 
-  Widget _playArea(Result r, Size size) {
+  Widget _playArea(Result r, Size size, bool landscape) {
     // Measure after the header. The arena gets at least half of either axis.
-    final sideDeck = size.width >= 720 && size.aspectRatio >= 1.35;
+    // A folded Duo has about 594 safe points across in landscape.
+    final sideDeck = landscape && size.width >= 560;
     final width = sideDeck
         ? min(size.width / 2, size.height * 1.2)
         : size.width;
@@ -1723,7 +1730,7 @@ class _BoardState extends State<Board> {
       width / (sideDeck ? 380 : 560),
       budget / 370,
     ).clamp(1.0, 1.75);
-    final deckWidth = width / scale;
+    final deckWidth = sideDeck ? max(320.0, width / scale) : width / scale;
     return Flex(
       direction: sideDeck ? Axis.horizontal : Axis.vertical,
       children: [

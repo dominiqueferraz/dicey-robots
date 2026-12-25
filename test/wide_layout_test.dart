@@ -45,4 +45,52 @@ void main() {
     expect(tester.getRect(arena), wide);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (size, insets) in [
+    (const Size(951, 669), const FakeViewPadding(top: 24, bottom: 24)),
+    (const Size(678, 466), const FakeViewPadding(left: 84, bottom: 34)),
+    (const Size(678, 466), const FakeViewPadding(right: 84, bottom: 34)),
+    (const Size(800, 600), const FakeViewPadding(top: 24, bottom: 24)),
+  ]) {
+    testWidgets('split combat at $size with left inset ${insets.left}', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.view.padding = insets;
+      addTearDown(tester.view.reset);
+      final fight = Fight(
+        seed: 42,
+        enemy: Enemy.collector,
+        unit: Chassis.spark,
+      );
+      await tester.pumpWidget(GameApp(fight: fight, animate: false));
+      final arena = tester.getRect(find.byKey(const ValueKey('arena')));
+      expect(arena.left, insets.left);
+      expect(
+        arena.width,
+        greaterThanOrEqualTo((size.width - insets.left - insets.right) / 2),
+      );
+      expect(
+        tester.getTopLeft(find.text('Power')).dx,
+        greaterThan(arena.right),
+      );
+      expect(
+        tester.getBottomRight(find.text('Wait')).dx,
+        lessThan(size.width - insets.right),
+      );
+      final die = find.byWidgetPredicate(
+        (w) => w is Draggable<int> && w.data == 0,
+      );
+      await tester.tap(die);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey(Bay.fist)));
+      await tester.pumpAndSettle();
+      expect(fight.dice.first.bay, Bay.fist);
+      await tester.tap(find.byKey(const ValueKey('anvil-bubble')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('forecast')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

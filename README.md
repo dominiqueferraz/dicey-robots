@@ -1,6 +1,6 @@
 # Dicey Robots
 
-This Flutter game uses Dart package `dicey_robots` and bundle ID `group.kleinfour.games.diceyrobots` on both iOS and Android. It adapts the supplied Dice Mech Duel prototype into a portrait game. The project was generated from `../tools/flutter-template`.
+This Flutter game uses Dart package `dicey_robots` and bundle ID `group.kleinfour.games.diceyrobots` on both iOS and Android. It adapts the supplied Dice Mech Duel prototype for mobile screens. The project was generated from `../tools/flutter-template`.
 
 ## Campaign design
 
@@ -61,7 +61,7 @@ bin/flutter run -d <android-device-id>
 bin/storage apk
 ```
 
-Both apps start in portrait orientation. Configure an Android release keystore before distributing a release APK or app bundle.
+Phones stay in portrait. iPad, iPhone Duo and Android tablets (at least 600 dp smallest width) support landscape. Rotate during a fight to put the controls beside the arena. Configure an Android release keystore before distributing a release APK or app bundle.
 
 ## Local storage
 
