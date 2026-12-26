@@ -277,24 +277,88 @@ class _ChapterState extends State<_Chapter> {
     ),
   );
 
-  List<Widget> story(
-    String title,
-    String message,
-    String action,
-    VoidCallback next,
-  ) => [
-    if (step == StepId.lake)
-      SizedBox(height: 58, child: _gameTitle(inline: true))
-    else
-      label(title, size: 37, big: true),
-    const SizedBox(height: 6),
-    Text(
-      message,
-      textAlign: TextAlign.center,
-      style: const TextStyle(color: mist, fontSize: 17, height: 1.25),
-    ),
-    button(action, next),
-  ];
+  Map<StepId, String> get passages => switch (step) {
+    StepId.lake || StepId.orbit || StepId.archive || StepId.signal => {
+      StepId.lake: 'A blackbird tugs copper wire from a traffic light. Below it, fish swim along the old highway. For the first time in centuries, the light blinks.',
+      StepId.orbit: 'High above the reservoir, three black ships slide into formation. The defence network beneath the lake recognises the pattern.',
+      StepId.archive: 'The last evacuation train never left the station. The fleet vanished. The network filed its final report. “Humanity extinct.”',
+      StepId.signal: 'The bird weaves the wire into its nest under Shutter 03. Three robots call for pilots. No reply. They switch to autonomous mode.',
+    },
+    StepId.wake => {
+      StepId.wake: switch (c.unit) {
+        Chassis.magpie =>
+          '“${c.unit.memory}” Magpie checks the passenger list. Every name is still there. A shower of bolts rattles down from the roof.',
+        Chassis.anvil =>
+          '“${c.unit.memory}” Anvil has been counting the seconds since the last train was due. The counter is full. Something cuts through the roof.',
+        Chassis.spark =>
+          '“${c.unit.memory}” Spark lights every lamp in the hangar. One by one they go dark, starting at a fresh hole in the roof.',
+      },
+    },
+    StepId.lens || StepId.nest || StepId.override || StepId.city => {
+      StepId.lens: 'Stored for research. The reactor is secure.',
+      StepId.nest:
+          'Power restored. Shutter 03 is closing on the blackbird’s nest.',
+      StepId.override: switch (c.unit) {
+        Chassis.magpie => 'Magpie lifts the nest to safety.',
+        Chassis.anvil => 'Anvil braces the door.',
+        Chassis.spark => 'Spark reverses the motor.',
+      },
+      StepId.city: '“The next train will arrive shortly.”',
+    },
+    _ => throw StateError('No story for $step'),
+  };
+
+  List<Widget> story(String title, String action, VoidCallback next) {
+    final pages = passages;
+    return [
+      SizedBox(
+        height: pages.containsKey(StepId.lake) ? 58 : 42,
+        child: step == StepId.lake
+            ? _gameTitle(inline: true)
+            : label(title, size: 37, big: true),
+      ),
+      const SizedBox(height: 6),
+      // Lay out the whole sequence at the current width and text scale.
+      IndexedStack(
+        index: pages.keys.toList().indexOf(step),
+        alignment: Alignment.topCenter,
+        children: [
+          for (final message in pages.values)
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: mist, fontSize: 17, height: 1.25),
+            ),
+        ],
+      ),
+      button(action, next),
+      if (pages.containsKey(StepId.city))
+        Visibility(
+          visible: step == StepId.city,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Chapter 2: The Silent City'),
+                content: const Text(
+                  'Platform 03\nEvacuation unit still transmitting.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            ),
+            child: const Text('View signal'),
+          ),
+        ),
+    ];
+  }
 
   Part part(Kit kit) => switch (kit) {
     Kit.drill => Part.fist,
@@ -448,31 +512,23 @@ class _ChapterState extends State<_Chapter> {
       case StepId.lake:
         return story(
           'DICEY ROBOTS',
-          'A blackbird tugs copper wire from a traffic light. Below it, fish swim along the old highway. For the first time in centuries, the light blinks.',
           'Investigate signal',
           () => go(StepId.orbit),
         );
       case StepId.orbit:
         return story(
           'SIGNATURE MATCH',
-          'High above the reservoir, black arcs lock into a ring. The defence network beneath the lake has seen that shape once before.',
           'Open final record',
           () => go(StepId.archive),
         );
       case StepId.archive:
         return story(
           'FIRST INVASION',
-          'The last evacuation train never left the station. The rings vanished. The network filed its final report. “Humanity extinct.”',
           'Reactivate defence',
           () => go(StepId.signal),
         );
       case StepId.signal:
-        return story(
-          'NO PILOTS',
-          'The blackbird tucks the wire into its nest on the sill, right where Shutter 03 comes down. Inside, three robots call for pilots. No one answers. They switch to autonomous mode.',
-          'Open hangar',
-          () => go(StepId.hangar),
-        );
+        return story('NO PILOTS', 'Open hangar', () => go(StepId.hangar));
       case StepId.hangar:
         return [
           heading(
@@ -538,14 +594,6 @@ class _ChapterState extends State<_Chapter> {
       case StepId.wake:
         return story(
           '${u.title.toUpperCase()} ONLINE',
-          switch (u) {
-            Chassis.magpie =>
-              '“${u.memory}” Magpie checks the passenger list. Every name is still there. A shower of bolts rattles down from the roof.',
-            Chassis.anvil =>
-              '“${u.memory}” Anvil has been counting the seconds since the last train was due. The counter is full. Something cuts through the roof.',
-            Chassis.spark =>
-              '“${u.memory}” Spark lights every lamp in the hangar. One by one they go dark, starting at a fresh hole in the roof.',
-          },
           'Scan the roof',
           () => go(StepId.breach),
         );
@@ -646,57 +694,21 @@ class _ChapterState extends State<_Chapter> {
           ),
         ];
       case StepId.lens:
-        return story(
-          'GRAVITY LENS',
-          'Stored for research. The reactor is secure.',
-          'Restore power',
-          () => go(StepId.nest),
-        );
+        return story('GRAVITY LENS', 'Restore power', () => go(StepId.nest));
       case StepId.nest:
         return story(
           'NEST IN THE WAY',
-          'Power restored. Shutter 03 is closing on the blackbird’s nest.',
           'Stop the shutter',
           () => go(StepId.override),
         );
       case StepId.override:
         return story(
           'MANUAL OVERRIDE',
-          switch (u) {
-            Chassis.magpie => 'Magpie lifts the nest to safety.',
-            Chassis.anvil => 'Anvil braces the door.',
-            Chassis.spark => 'Spark reverses the motor.',
-          },
           'Listen to signal',
           () => go(StepId.city),
         );
       case StepId.city:
-        return [
-          ...story(
-            'CHAPTER CLEAR',
-            '“The next train will arrive shortly.”',
-            'Return to hangar',
-            () => edit(c.dock),
-          ),
-          TextButton(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Chapter 2: The Silent City'),
-                content: const Text(
-                  'Platform 03\nEvacuation unit still transmitting.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Close'),
-                  ),
-                ],
-              ),
-            ),
-            child: const Text('View signal'),
-          ),
-        ];
+        return story('CHAPTER CLEAR', 'Return to hangar', () => edit(c.dock));
       case StepId.fight:
         throw StateError('Battle has its own board');
     }

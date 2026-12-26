@@ -196,6 +196,163 @@ extension _Locations on Yard {
     c.restore();
   }
 
+  void _ship(Canvas c, double x, double y, double scale) {
+    c.save();
+    c.translate(x, -y);
+    c.scale(scale * .01);
+    c.rotate(-.08);
+    final paint = Paint();
+    void fill(Path shape, int color) =>
+        c.drawPath(shape, paint..color = Color(color));
+    void line(Path shape, [double width = 2]) =>
+        c.drawPath(shape, stroke(inkColor, width));
+    void shell(Path shape, int color) {
+      fill(shape, color);
+      line(shape, 3);
+    }
+
+    void dot(double x, double y, double r, int color) =>
+        c.drawCircle(Offset(x, y), r, paint..color = Color(color));
+
+    // Swept tail vanes behind the hull.
+    shell(
+      Path()
+        ..moveTo(54, -5)
+        ..cubicTo(110, -13, 102, -57, 159, -53)
+        ..quadraticBezierTo(131, -35, 128, -9)
+        ..lineTo(155, -12)
+        ..quadraticBezierTo(133, 0, 148, 23)
+        ..quadraticBezierTo(109, 22, 95, 5)
+        ..close(),
+      0xff263e49,
+    );
+    fill(
+      Path()
+        ..moveTo(94, -16)
+        ..quadraticBezierTo(118, -49, 150, -51)
+        ..quadraticBezierTo(128, -45, 119, -29)
+        ..lineTo(122, -37),
+      0xff93a093,
+    );
+    line(
+      Path()
+        ..moveTo(111, -6)
+        ..quadraticBezierTo(115, -22, 131, -36)
+        ..moveTo(117, 2)
+        ..lineTo(140, 17),
+    );
+
+    // A rounded, dark belly and a separate sunlit dorsal plate.
+    shell(
+      Path()
+        ..moveTo(-145, -9)
+        ..cubicTo(-125, -58, -43, -62, 28, -34)
+        ..quadraticBezierTo(77, -13, 135, -11)
+        ..cubicTo(102, 1, 62, 9, 32, 23)
+        ..cubicTo(-31, 54, -114, 45, -139, 19)
+        ..quadraticBezierTo(-152, 7, -145, -9)
+        ..close(),
+      0xff13242d,
+    );
+    fill(
+      Path()
+        ..moveTo(-135, 17)
+        ..cubicTo(-96, 31, -37, 15, 2, 6)
+        ..quadraticBezierTo(-36, 40, -81, 39)
+        ..quadraticBezierTo(-118, 36, -135, 17),
+      0xff2b424a,
+    );
+    for (var i = 0; i < 6; i++) {
+      final a = -123 + i * 15.0;
+      line(
+        Path()
+          ..moveTo(a, 13)
+          ..quadraticBezierTo(a + 7, 30, a + 24, 38),
+        1.6,
+      );
+    }
+    shell(
+      Path()
+        ..moveTo(-146, 3)
+        ..cubicTo(-151, -32, -82, -73, 8, -45)
+        ..cubicTo(49, -33, 83, -13, 135, -12)
+        ..quadraticBezierTo(96, -2, 43, -7)
+        ..lineTo(50, -11)
+        ..cubicTo(-15, -15, -79, 12, -146, 3)
+        ..close(),
+      0xff304952,
+    );
+    fill(
+      Path()
+        ..moveTo(-143, -8)
+        ..cubicTo(-118, -52, -49, -61, 7, -43)
+        ..lineTo(-13, -44)
+        ..quadraticBezierTo(13, -39, 32, -28)
+        ..cubicTo(-28, -48, -88, -28, -112, -19)
+        ..lineTo(-104, -26)
+        ..close(),
+      0xff607a7b,
+    );
+    fill(
+      Path()
+        ..moveTo(-138, -14)
+        ..quadraticBezierTo(-104, -58, -30, -51)
+        ..quadraticBezierTo(-86, -49, -113, -25)
+        ..lineTo(-111, -31)
+        ..close(),
+      0xffe4be84,
+    );
+    line(
+      Path()
+        ..moveTo(-96, 4)
+        ..quadraticBezierTo(-94, -30, -54, -51)
+        ..moveTo(-1, -11)
+        ..quadraticBezierTo(2, -27, 21, -39)
+        ..moveTo(68, -7)
+        ..lineTo(78, -20),
+    );
+    // Recessed lights follow the curve of the bow.
+    for (var i = 0; i < 5; i++) {
+      final a = -127 + i * 12.0;
+      final b = 11 - i * i * .23;
+      dot(a, b, 4.6, 0xff0c1c20);
+      dot(a, b, 2.7, 0xffffbf69);
+    }
+    // The near fin sweeps back below the keel.
+    shell(
+      Path()
+        ..moveTo(-26, 9)
+        ..quadraticBezierTo(7, -7, 44, 10)
+        ..quadraticBezierTo(67, 25, 100, 29)
+        ..lineTo(81, 34)
+        ..lineTo(89, 38)
+        ..cubicTo(37, 53, -7, 39, -26, 9)
+        ..close(),
+      0xff213740,
+    );
+    fill(
+      Path()
+        ..moveTo(-19, 10)
+        ..quadraticBezierTo(9, -5, 45, 14)
+        ..lineTo(35, 13)
+        ..quadraticBezierTo(57, 26, 90, 29)
+        ..quadraticBezierTo(57, 34, 16, 17)
+        ..close(),
+      0xff637d80,
+    );
+    line(
+      Path()
+        ..moveTo(8, 14)
+        ..quadraticBezierTo(31, 35, 77, 36),
+    );
+    dot(-32, 8, 13, 0xff101d20);
+    dot(-32, 8, 10, 0xff9c714b);
+    dot(-32, 8, 7, 0xff422f2a);
+    dot(-32, 8, 4.8, 0xffffc068);
+    dot(-33, 7, 2.6, 0xffffebbc);
+    c.restore();
+  }
+
   void chapter(Canvas c, View v, double t) {
     c.save();
     c.translate(v.x, v.y);
@@ -221,18 +378,16 @@ extension _Locations on Yard {
     if (['lake', 'orbit', 'archive', 'city'].contains(stage)) {
       final y = top * .61;
       if (stage == 'orbit' || stage == 'archive') {
-        final x = stage == 'archive' ? 0.0 : max(0.0, 3 - t * 1.3);
-        ring(x, y, 2.43, inkColor, .43, .22);
-        ring(x, y, 2.35, const Color(0xffff7555), .055, .22);
-        for (var i = -4; i <= 4; i++) {
-          rect(x + i * .57, y - .81 + .02 * i * i, .12, .24, inkColor);
-        }
+        final approach = stage == 'archive' || reduced
+            ? 0.0
+            : pow(max(0.0, 1 - t / 1.6), 3).toDouble();
         if (stage == 'archive') {
-          for (var i = -2; i <= 2; i++) {
-            ring(i * 1.6, top * .82 + sin(i) * .32, .42, inkColor, .13, .24);
-          }
           rect(-.04, 0, .08, y, const Color(0xffff744c));
         }
+        for (final side in [-1, 1]) {
+          _ship(c, side * (2.12 + approach * 1.7), y + 1.22, .59);
+        }
+        _ship(c, 0, y + approach * .68, 1);
       }
 
       if (stage == 'city') {

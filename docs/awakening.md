@@ -19,8 +19,8 @@ The opening advances one scene per tap. Continue restores the current scene. Tap
 | Scene | What the player learns |
 | --- | --- |
 | Reservoir | A blackbird pulls copper wire from a traffic light above a drowned highway. The light blinks after centuries of silence. |
-| Orbital scan | Black arcs form a ring. The defence network beneath the lake recognises it. |
-| War archive | The last train never left. The rings disappeared and the archive recorded human extinction. |
+| Orbital scan | Three black ships slide into formation. The defence network beneath the lake recognises the pattern. |
+| War archive | The last train never left. The fleet disappeared and the archive recorded human extinction. |
 | Shutter 03 | The bird weaves the copper into a nest on the sill where the shutter closes. Three defence units call for pilots and receive no answer. They can operate autonomously. |
 
 The nest is new. Restoring power later restarts the shutter motor and puts the bird in danger.
