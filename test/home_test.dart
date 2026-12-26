@@ -20,12 +20,14 @@ void main() {
     }
 
     Future<void> home() async {
-      await press(find.byTooltip('Chapter menu'));
-      await press(find.text('Home'));
+      expect(find.byTooltip('Chapter menu'), findsNothing);
+      await press(find.byTooltip('Home'));
     }
 
     expect(find.text('CONTINUE'), findsNothing);
     await press(find.text('NEW GAME'));
+    await home();
+    await press(find.text('CONTINUE'));
     expect(find.text('Skip to hangar'), findsNothing);
     for (final action in [
       'Investigate signal',

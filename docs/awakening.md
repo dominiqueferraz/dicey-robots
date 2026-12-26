@@ -2,7 +2,7 @@
 
 [Campaign design](game-design.md) — First playable expedition
 
-**Build notes.** The playable chapter uses tap-through illustrations in the duel renderer. The shot list and inspection gestures below describe the intended direction. The current hangar uses three named selection buttons and distinct wake poses. Route tabs preview the shaft or conduit, salvage and the first two moves. Each fight keeps the location shown in its preview. Text and die highlights guide the first turns. The gantry shows equipped effects and core charge. Power is available from the first fight. The hangar gear menu contains the last unit record, storage and replays. The city signal previews Chapter 2. Cinematic staging, unique inspection gestures and a dedicated archive remain design targets.
+**Build notes.** The playable chapter uses tap-through illustrations in the duel renderer. The shot list and inspection gestures below describe the intended direction. The current hangar uses three named selection buttons and distinct wake poses. Route tabs preview the shaft or conduit, salvage and the first two moves. Each fight keeps the location shown in its preview. Text and die highlights guide the first turns. The gantry shows equipped effects and core charge. Power is available from the first fight. The city signal previews Chapter 2. Cinematic staging, unique inspection gestures and a dedicated archive remain design targets.
 
 **Mission** — Bring the defence facility back online before the invaders strip its reactor.
 
@@ -14,7 +14,7 @@ Budget 10–15 minutes for a first clear. Three duels, one fork, one fitting sto
 
 ## 1 — The return
 
-The opening advances one scene per tap. Continue restores the current scene. Replay opening is available from the hangar menu.
+The opening advances one scene per tap. Continue restores the current scene. Tap Home in the chapter header to leave without losing progress.
 
 | Scene | What the player learns |
 | --- | --- |
@@ -152,7 +152,7 @@ Clasp and Siphon each yield 2 scrap. Heat from atmospheric entry still glows on 
 
 The workshop also opens at route selection and in the hangar. Spend 4 scrap to build and fit another part from any previously scrapped route enemy. This keeps the first choice meaningful with only 3 scrap before the boss. The Collector yields another 3 scrap and the gravity lens. There is no cost to carry a part into another expedition. Needle always uses the original kit.
 
-**Return to hangar** keeps the current scene, including a pending recovery. During battle it returns to preparation for the breach, route choice or gantry. Choose a chassis and resume. Use **Home** to keep a turn in progress. After the city signal, the main hangar action leads to route choice. The menu offers **Replay Needle**. Replaying a fight earns scrap again, while retrying a loss or reopening a claimed reward adds nothing.
+**Return to hangar** keeps the current scene, including a pending recovery. During battle it returns to preparation for the breach, route choice or gantry. Choose a chassis and resume. Use **Home** to keep a turn in progress. After the city signal, the main hangar action leads to route choice. Replaying a fight earns scrap again, while retrying a loss or reopening a claimed reward adds nothing.
 
 | Choice | Mount and rule | Trade-off against the boss |
 | --- | --- | --- |

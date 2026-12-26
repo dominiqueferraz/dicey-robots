@@ -132,12 +132,11 @@ class Board extends StatefulWidget {
     this.abandon,
     this.prefs,
     this.home,
-    this.returnToChapter,
   });
   final VoidCallback? advance, retry, refit, abandon;
   final GameApp config;
   final SharedPreferences? prefs;
-  final VoidCallback? home, returnToChapter;
+  final VoidCallback? home;
   @override
   State<Board> createState() => _BoardState();
 }
@@ -1707,19 +1706,13 @@ class _BoardState extends State<Board> {
   Widget _header(Result r, bool slimHeader) => Container(
     color: sky,
     padding: EdgeInsets.fromLTRB(
-      widget.returnToChapter == null ? 14 : 0,
+      14,
       slimHeader ? 0 : 4,
       14,
       slimHeader ? 0 : 5,
     ),
     child: Row(
       children: [
-        if (widget.returnToChapter != null)
-          IconButton(
-            tooltip: 'Return to chapter',
-            onPressed: widget.returnToChapter,
-            icon: const Icon(Icons.arrow_back_rounded, color: cream, size: 26),
-          ),
         health(
           s.unit.title,
           hp ?? s.hp,
@@ -1729,9 +1722,7 @@ class _BoardState extends State<Board> {
           false,
         ),
         Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: widget.returnToChapter == null ? 8 : 0,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           child: IconButton(
             tooltip: 'Guide and restart',
             onPressed: busy ? null : guide,

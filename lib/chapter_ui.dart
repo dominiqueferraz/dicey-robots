@@ -77,80 +77,7 @@ class _ChapterState extends State<_Chapter> {
     }
   }
 
-  void duel() {
-    final prefs = widget.config.prefs;
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (ctx) => Board(
-          returnToChapter: () => Navigator.pop(ctx),
-          prefs: prefs,
-          config: GameApp(
-            fight: Fight.restore(prefs?.getString(saveKey)),
-            save: (data) => prefs?.setString(saveKey, data),
-            animate: widget.config.animate,
-          ),
-        ),
-      ),
-    );
-  }
-
-  bool get opening => step.index < StepId.hangar.index;
   String get location => _location(step);
-
-  void menu() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: ink,
-      builder: (ctx) {
-        Widget item(String name, VoidCallback action) => ListTile(
-          title: Text(name),
-          trailing: const MechIcon(Part.advance),
-          onTap: () {
-            Navigator.pop(ctx);
-            action();
-          },
-        );
-        return SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (step == StepId.hangar) ...[
-                  ListTile(
-                    title: Text(c.unit.role),
-                    subtitle: Text(
-                      '“${c.unit.memory}”\n${c.unit.trait} ${c.unit.effect}',
-                    ),
-                  ),
-                  if (c.blueprints.isNotEmpty)
-                    ListTile(
-                      title: const Text('Storage'),
-                      subtitle: Text(
-                        [
-                          ...c.blueprints.map((k) => k.title),
-                          if (c.cleared) 'Gravity lens',
-                        ].join(': '),
-                      ),
-                    ),
-                  if (c.checkpoint == null && c.cleared)
-                    item('Replay Needle', () => edit(() => c.select(c.unit))),
-                  item('Replay opening', () => go(StepId.lake)),
-                ],
-                if (opening || step == StepId.hangar)
-                  item('Classic duel', duel)
-                else
-                  item('Return to hangar', abandon),
-                if (widget.home != null) item('Home', widget.home!),
-                item('Close', () {}),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 
   Widget header() => Container(
     height: 60,
@@ -188,11 +115,12 @@ class _ChapterState extends State<_Chapter> {
             ],
           ),
         ),
-        IconButton(
-          tooltip: 'Chapter menu',
-          onPressed: menu,
-          icon: const MechIcon(Part.gear, size: 30),
-        ),
+        if (widget.home != null)
+          IconButton(
+            tooltip: 'Home',
+            onPressed: widget.home,
+            icon: const Icon(Icons.home_rounded, color: cream, size: 30),
+          ),
       ],
     ),
   );

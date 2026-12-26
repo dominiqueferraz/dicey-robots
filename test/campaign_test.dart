@@ -136,6 +136,8 @@ void main() {
           await tester.tap(find.text(unit.title));
           await tester.pumpAndSettle();
           expect(tester.getRect(find.text('Anvil')), tabs);
+          expect(find.text('Replay opening'), findsNothing);
+          expect(find.textContaining(unit.memory), findsNothing);
           expect(tester.getCenter(find.text('Wake ${unit.title}')), wake);
         }
       }

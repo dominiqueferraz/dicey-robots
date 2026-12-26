@@ -42,7 +42,9 @@ void main() {
       await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 10)));
     }
     await press('Drill');
-    await t.tap(find.byTooltip('Chapter menu'));
+    await press('Approach reactor');
+    await press('Defend the reactor');
+    await t.tap(find.byTooltip('Guide and restart'));
     await pumpTransition(t);
     await press('Return to hangar');
     await press('Dock');

@@ -18,7 +18,7 @@ void main() {
     Future<void> press(Finder finder) async {
       await tester.tap(finder);
       await pumpTransition(tester);
-      // Both the sheet and the chapter route animate out on return.
+      // Wait for the chapter route to finish closing.
       if (find.text('CONTINUE').evaluate().isNotEmpty) {
         for (
           var i = 0;
@@ -44,16 +44,10 @@ void main() {
       await press(find.text(action));
     }
     await press(find.text('Spark'));
-    await press(find.byTooltip('Chapter menu'));
-    await press(find.text('Home'));
+    await press(find.byTooltip('Home'));
 
     expect(find.textContaining('Spark'), findsOneWidget);
     await press(find.text('CONTINUE'));
-    expect(find.text('Wake Spark'), findsOneWidget);
-    await press(find.byTooltip('Chapter menu'));
-    await press(find.text('Classic duel'));
-    expect(find.textContaining('Return to chapter'), findsNothing);
-    await press(find.byTooltip('Return to chapter'));
     expect(find.text('Wake Spark'), findsOneWidget);
     await press(find.text('Wake Spark'));
     await press(find.text('Scan the roof'));
