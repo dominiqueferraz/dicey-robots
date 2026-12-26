@@ -81,7 +81,7 @@ Preview checkout-specific caches and Xcode intermediates with `bin/storage clean
 
 ## iOS archives
 
-Before building, `bin/archive` runs `bin/check-archive` to check the Flutter test suite and local README links. Run it separately to diagnose failures without creating an archive or counting a test build. Extend `bin/check-archive` when adding release checks. Use `bin/archive --skip-checks` to bypass these checks for one build. Archive verification still runs.
+`bin/archive` builds and verifies the archive without running tests.
 
 Set your Apple developer team in `ios/Flutter/Signing.local.xcconfig` for signed device builds. Git ignores this file.
 
