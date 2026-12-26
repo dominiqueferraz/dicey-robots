@@ -1686,30 +1686,37 @@ extension _Art on Robot {
   // highlights as the human rigs. Rigid links meet at the pivots beneath the blades.
   _Rig invader(String kind) {
     final collector = kind == 'collector',
+        clasp = kind == 'clasp',
         needle = kind == 'needle',
         siphon = kind == 'siphon';
-    final shell = collector
-            ? const Color(0xff643b38)
-            : needle
-            ? const Color(0xff404956)
-            : siphon
-            ? const Color(0xff275c63)
-            : const Color(0xff644c51),
-        edge = collector
-            ? const Color(0xffe78960)
-            : siphon
-            ? const Color(0xff8bc5af)
-            : const Color(0xffc9997a),
-        lens = const Color(0xffff6d48);
-    // The reservoir painting pairs worn enamel with terracotta ribs and
-    // dark iron. Keep each unit's own paint visible between those layers.
-    const enamel = Color(0xffe6bf89), rust = Color(0xffa14d32);
-    final rib = switch (kind) {
-      'siphon' => const Color(0xff32787a),
-      'clasp' => const Color(0xff86494a),
-      'collector' => const Color(0xffb15635),
-      _ => rust,
+    // Shell, exposed ribs, enamel and polished edges.
+    final (shell, rib, enamel, edge) = switch (kind) {
+      'needle' => const (
+        Color(0xff35485e),
+        Color(0xff54799a),
+        Color(0xffc7dfeb),
+        Color(0xff92c8e9),
+      ),
+      'clasp' => const (
+        Color(0xff833735),
+        Color(0xffc44b30),
+        Color(0xffee663b),
+        Color(0xffffba64),
+      ),
+      'siphon' => const (
+        Color(0xff17545b),
+        Color(0xff248783),
+        Color(0xff56bda9),
+        Color(0xff9af9cf),
+      ),
+      _ => const (
+        Color(0xff503047),
+        Color(0xff833b47),
+        Color(0xffedac45),
+        Color(0xffffdb86),
+      ),
     };
+    const lens = Color(0xffff6d48);
     void panel(Path outline, Color color) {
       outline.close();
       paintPanel(outline, color);
@@ -1724,11 +1731,11 @@ extension _Art on Robot {
     }
 
     void carapace() {
-      final breadth = collector
-          ? 1.22
-          : kind == 'clasp'
-          ? 1.12
-          : 1.0;
+      final breadth = needle
+          ? .79
+          : siphon
+          ? 1.0
+          : 1.22;
       c.save();
       c.scale(breadth, 1);
       // A curved steel belly under the original pointed breastplate.
@@ -1817,6 +1824,16 @@ extension _Art on Robot {
       c.translate(.29, 0);
       skew(needle ? .72 : .81, -.14, 1);
       mark('hull', .1, 0);
+      final live = p['life']! != 0;
+      if (clasp) {
+        part(box(-.53, -.32, 1.12, .64), rib, .09);
+        part(box(-.46, -.23, .98, .46), inkColor, .06);
+        for (final x in [-.27, .03, .33]) {
+          bar(x, -.12, x + .05, .12, .13, live ? amber : steel);
+        }
+        c.restore();
+        return;
+      }
       disc(0, 0, .49, inkColor);
       disc(.018, 0, .446, shell, 0);
       disc(.042, 0, .369, edge, .02);
@@ -1825,7 +1842,27 @@ extension _Art on Robot {
         final angle = i * pi / 3;
         disc(.015 + .406 * cos(angle), .406 * sin(angle), .022, enamel, .01);
       }
-      final live = p['life']! != 0;
+      if (siphon) {
+        at(.067, 0, live ? t : 0, () {
+          for (var i = 0; i < 6; i++) {
+            at(0, 0, pi * i / 3, () {
+              plate(live ? edge : steel, [
+                0,
+                .07,
+                -.16,
+                .24,
+                .015,
+                .29,
+                .07,
+                .12,
+              ]);
+            });
+          }
+        });
+        bearing(.067, 0, .1, live ? edge : steel);
+        c.restore();
+        return;
+      }
       disc(.1, 0, .222, live ? const Color(0xffbe5429) : steel, .018);
       if (live) {
         disc(.12, .014, .145, const Color(0xffffa149), 0);
@@ -1908,8 +1945,40 @@ extension _Art on Robot {
       },
       shin: () {
         blade(.84, link: true);
+        if (clasp) {
+          part(box(-.21, -.74, .45, .71), shell, .08);
+          part(box(-.19, -.56, .41, .51), rib, .055);
+          for (final h in [-.22, -.39]) {
+            bar(-.12, h, .15, h + .05, .067, joint);
+          }
+          bearing(0, 0, .17, edge);
+        } else if (collector) {
+          plate(enamel, [
+            -.24,
+            .06,
+            0,
+            .23,
+            .25,
+            .05,
+            .18,
+            -.4,
+            0,
+            -.68,
+            -.18,
+            -.4,
+          ]);
+          facet(rib, [-.16, -.13, .15, -.13, 0, -.51]);
+          bearing(0, 0, .14, lens);
+        }
       },
       shoe: () {
+        if (clasp) {
+          part(box(-.29, -.38, .78, .29), joint, .055);
+          plate(rib, [-.27, -.25, -.18, .04, .09, .04, .46, -.25]);
+          seam(edge, [.13, -.04, .34, -.21]);
+          bearing(-.05, -.09, .12, amber);
+          return;
+        }
         // Articulated talons continue the blade shins down to the deck.
         plate(joint, [-.13, .2, .1, .13, .16, -.22, -.17, -.21]);
         plate(shell, [
@@ -1957,14 +2026,41 @@ extension _Art on Robot {
             });
           }
         }
-        final blades = siphon ? 6 : 3;
-        for (var i = 0; i < blades; i++) {
-          at(
-            -.32,
-            y,
-            1.15 + i * 3.6 / blades + .14 * sin(t * 2 + i),
-            () => blade(needle ? .92 : 1.32),
-          );
+        if (needle) {
+          // Swept stabilisers on the scout.
+          for (final angle in [-.15, .63]) {
+            at(-.32, y, angle + .04 * sin(t * 2), () {
+              plate(shell, [0, .28, -1.49, .95, -.97, .19, -.21, -.19]);
+              facet(enamel, [-.22, .33, -1.42, .89, -.98, .49]);
+              seam(edge, [-1.12, .49, -.9, .23, -.48, .08]);
+            });
+          }
+        } else if (clasp) {
+          // A stepped counterweight behind the clamp.
+          for (var i = 0; i < 2; i++) {
+            at(-1.04 + i * .36, y - .48 + i * .17, 0, () {
+              part(box(-.25, 0, .49, 1.41), shell, .09);
+              part(box(-.25, .33, .49, 1.02), rib, .08);
+              for (final h in [.61, .86, 1.11]) {
+                bar(-.16, h, .13, h + .09, .105, joint);
+                seam(edge, [-.15, h + .06, .13, h + .15]);
+              }
+            });
+          }
+        } else if (siphon) {
+          // Two pressure vessels with glass level gauges.
+          for (var i = 0; i < 2; i++) {
+            at(-.78 - i * .28, y + .39 - i * .59, -.34 - i * .61, () {
+              bar(0, -.54, 0, .61, .72, shell);
+              bar(0, -.33, 0, .45, .56, rib);
+              bar(0, -.32, 0, .41, .26, joint);
+              bar(0, -.31, 0, .29, .14, p['life']! != 0 ? edge : steel);
+              for (final h in [-.49, .58]) {
+                part(box(-.38, h - .08, .76, .16), enamel, .06);
+              }
+              bearing(0, .82, .14, edge);
+            });
+          }
         }
         at(0, y, 0, carapace);
         if (siphon) {
@@ -2082,6 +2178,43 @@ extension _Art on Robot {
       head: () {
         bar(-.15, -.23, -.15, .08, .18, joint);
         bar(-.09, -.2, .13, .06, .055, steel);
+        final light = p['life']! != 0 ? lens : steel;
+        if (clasp) {
+          part(box(-.42, -.12, .98, .49), shell, .08);
+          part(box(-.36, -.04, .94, .25), inkColor, .04);
+          bar(.04, .08, .47, .08, .095, light);
+          plate(enamel, [-.49, .19, -.34, .46, .41, .46, .73, .21]);
+          seam(edge, [-.38, .32, -.31, .41, .39, .41]);
+          return;
+        }
+        if (siphon) {
+          disc(0, .11, .35, shell);
+          bar(.02, .12, .38, .12, .45, enamel);
+          bearing(.4, .12, .24, light);
+          disc(.43, .14, .115, light);
+          return;
+        }
+        if (collector) {
+          plate(enamel, [
+            -.52,
+            .59,
+            -.19,
+            .32,
+            0,
+            .67,
+            .2,
+            .33,
+            .49,
+            .54,
+            .34,
+            -.13,
+            -.34,
+            -.13,
+          ]);
+          plate(shell, [-.36, .3, 0, .16, .38, .29, .22, -.16, -.18, -.16]);
+          bar(-.12, .035, .24, .08, .089, light);
+          return;
+        }
         plate(joint, [-.51, .46, .13, .18, .63, -.1, -.21, -.13]);
         panel(
           Path()
@@ -2096,7 +2229,7 @@ extension _Art on Robot {
         chip(-.223, .129);
         disc(-.156, .043, .027, joint, 0);
         seam(lens, [.05, -.025, .44, -.069]);
-        if (needle) mark('scanner', .44, -.069);
+        mark('scanner', .44, -.069);
       },
       armL: (_, _) {
         blade(.88, link: true);
@@ -2146,10 +2279,35 @@ extension _Art on Robot {
               -.28,
             ]);
             for (final side in [-1, 1]) {
-              at(side * .27, -1.085, side * (needle ? .22 : .36), () {
-                c.scale(side.toDouble(), 1);
-                blade(needle ? .83 : .67);
-              });
+              if (needle) {
+                plate(enamel, [0, -.97, side * .21, -1.12, 0, -1.94]);
+              } else if (clasp) {
+                at(0, 0, 0, () {
+                  c.scale(side.toDouble(), 1);
+                  plate(rib, [
+                    .14,
+                    -.86,
+                    .42,
+                    -.58,
+                    .72,
+                    -1.24,
+                    .22,
+                    -1.87,
+                    .34,
+                    -1.29,
+                  ]);
+                  facet(edge, [.37, -1.23, .53, -1.33, .24, -1.8]);
+                  bearing(.37, -.98, .14, amber);
+                });
+              } else if (siphon) {
+                bar(side * .19, -1.06, side * .31, -1.57, .2, shell);
+                bar(0, -1.54, side * .42, -1.54, .18, enamel);
+              } else {
+                at(side * .27, -1.085, side * .36, () {
+                  c.scale(side.toDouble(), 1);
+                  blade(.67);
+                });
+              }
               panel(
                 Path()
                   ..moveTo(side * .16, -.055)
