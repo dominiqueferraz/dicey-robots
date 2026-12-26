@@ -138,7 +138,18 @@ extension _Locations on Yard {
     }
     c.drawPath(seams, stroke(const Color(0xff192e30), 1.4));
     platform(c, v.y, v.s);
+    // Draw haze between the bays, back to front. The nearest unit stays
+    // within the front third of the depth range even halfway through a turn.
+    const haze = Color(0xff637976);
+    const rearFade = .34;
+    var remaining = rearFade;
     for (final m in robots) {
+      final fade = rearFade * (1.5 * m.depth - .5).clamp(0.0, 1.0);
+      if (remaining > fade) {
+        final alpha = (remaining - fade) / (1 - fade);
+        c.drawColor(haze.withValues(alpha: alpha), BlendMode.srcOver);
+        remaining = fade;
+      }
       c.save();
       c.translate(v.x, v.y - .93 * v.s * m.depth);
       c.scale(v.s);
