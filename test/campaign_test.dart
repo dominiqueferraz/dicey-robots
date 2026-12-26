@@ -154,6 +154,27 @@ void main() {
     },
   );
 
+  testWidgets('a loss returns directly to the hangar without salvage', (
+    tester,
+  ) async {
+    final campaign = Campaign()..begin(Enemy.clasp);
+    campaign.fight!
+      ..turn = 3
+      ..hp = 0;
+    await tester.pumpWidget(
+      ChapterApp(state: campaign, save: (_) {}, animate: false),
+    );
+    final hangar = find.byTooltip('Return to hangar');
+    final retry = find.text('RETRY CLASP');
+    expect(tester.getRect(hangar).right, lessThan(tester.getRect(retry).left));
+    expect(tester.getCenter(hangar).dy, closeTo(tester.getCenter(retry).dy, 2));
+    await tester.tap(hangar);
+    await tester.pumpAndSettle();
+    expect(campaign.step, StepId.hangar);
+    expect(campaign.checkpoint, StepId.route);
+    expect(campaign.scrap, 0);
+  });
+
   testWidgets(
     'complete the expedition through the board and return to the hangar',
     (t) async {

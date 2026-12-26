@@ -245,7 +245,9 @@ void showRobotProfile(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: ink,
+    backgroundColor: field,
+    shape: _plateShape,
+    clipBehavior: Clip.antiAlias,
     builder: (sheet) => DefaultTabController(
       length: 2,
       child: SafeArea(
@@ -253,36 +255,12 @@ void showRobotProfile(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              color: sky,
-              padding: const EdgeInsets.fromLTRB(18, 10, 6, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        label(unit.title.toUpperCase(), big: true, size: 30),
-                        label(
-                          campaign ? unit.role : 'Classic duel',
-                          color: cyan,
-                        ),
-                      ],
-                    ),
-                  ),
-                  label(
-                    fight == null ? '$hull HP' : '${fight.hp} of $hull HP',
-                    size: 17,
-                  ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.pop(sheet),
-                    icon: const Icon(Icons.close_rounded, color: cream),
-                  ),
-                ],
-              ),
+            _panelHeader(
+              unit.title.toUpperCase(),
+              subtitle: campaign ? unit.role : 'Classic duel',
+              stat: fight == null ? '$hull HP' : '${fight.hp} of $hull HP',
+              close: () => Navigator.pop(sheet),
             ),
-
             const TabBar(
               indicatorSize: TabBarIndicatorSize.tab,
               indicatorColor: gold,

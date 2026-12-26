@@ -16,7 +16,9 @@ void main() {
     c.fight!.foe = 0;
     c.victory();
     c.begin(Enemy.clasp);
-    c.fight!.foe = 0;
+    c.fight!
+      ..turn = 4
+      ..foe = 0;
     String? save;
     Future<void> mount() async {
       await t.pumpWidget(
@@ -34,8 +36,20 @@ void main() {
     }
 
     await mount();
-    await press('SCRAP CLASP');
-    expect(Campaign.restore(save).scrap, 3);
+    expect(find.text('+2 scrap'), findsOneWidget);
+    if (const bool.fromEnvironment('REVIEW_DOCK')) {
+      await t.pump(const Duration(seconds: 1));
+      debugPrint('Dock ready for review');
+      await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 6)));
+    }
+    await t.tap(find.byTooltip('Return to hangar'));
+    await pumpTransition(t);
+    final docked = Campaign.restore(save);
+    expect(docked.step, StepId.hangar);
+    expect(docked.scrap, 3);
+    expect(docked.checkpoint, StepId.gantry);
+    await press('Resume Assembly gantry');
+    expect(c.scrap, 3);
     await t.pump(const Duration(seconds: 1));
     if (const bool.fromEnvironment('REVIEW_RECOVERY')) {
       debugPrint('Recovery ready for review');

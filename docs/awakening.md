@@ -152,7 +152,7 @@ Clasp and Siphon each yield 2 scrap. Heat from atmospheric entry still glows on 
 
 The workshop also opens at route selection and in the hangar. Spend 4 scrap to build and fit another part from any previously scrapped route enemy. This keeps the first choice meaningful with only 3 scrap before the boss. The Collector yields another 3 scrap and the gravity lens. There is no cost to carry a part into another expedition. Needle always uses the original kit.
 
-**Return to hangar** keeps the current scene, including a pending recovery. During battle it returns to preparation for the breach, route choice or the reactor. Choose a chassis and resume. Use **Home** to keep a turn in progress. After the city signal, the main hangar action leads to route choice. Replaying a fight earns scrap again, while retrying a loss or reopening a claimed reward adds nothing.
+**Return to hangar** keeps the current scene, including a pending recovery. After a win or loss, the button returns immediately. A win banks the wreck and preserves any pending part choice. An unfinished fight asks for confirmation before returning to preparation for the breach, route choice or the reactor. Choose a chassis and resume. Use **Home** to keep a turn in progress. After the city signal, the main hangar action leads to route choice. Replaying a fight earns scrap again, while retrying a loss or reopening a claimed reward adds nothing.
 
 | Choice | Mount and rule | Trade-off against the boss |
 | --- | --- | --- |

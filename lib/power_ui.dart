@@ -103,7 +103,9 @@ extension _ChapterBoard on _BoardState {
     int? from;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: ink,
+      backgroundColor: field,
+      shape: _plateShape,
+      clipBehavior: Clip.antiAlias,
       constraints: const BoxConstraints(maxWidth: 480),
       isScrollControlled: true,
       builder: (sheet) => StatefulBuilder(
@@ -145,36 +147,16 @@ extension _ChapterBoard on _BoardState {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    children: [
-                      if (source != null)
-                        IconButton(
-                          tooltip: 'Change face',
-                          onPressed: () => refresh(() => from = null),
-                          icon: const Icon(Icons.arrow_back_rounded),
-                        )
-                      else
-                        const SizedBox(
-                          width: 48,
-                          child: MechIcon(Part.drive, size: 26),
-                        ),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: label(
-                            s.unit.core,
-                            size: 28,
-                            big: true,
-                            color: gold,
+                  _panelHeader(
+                    s.unit.core,
+                    leading: source == null
+                        ? const MechIcon(Part.drive, tint: gold, size: 26)
+                        : IconButton(
+                            tooltip: 'Change face',
+                            onPressed: () => refresh(() => from = null),
+                            icon: const Icon(Icons.arrow_back_rounded),
                           ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Close',
-                        onPressed: () => Navigator.pop(sheet),
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
+                    close: () => Navigator.pop(sheet),
                   ),
                   const SizedBox(height: 8),
                   Text(

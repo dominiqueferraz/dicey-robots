@@ -51,30 +51,17 @@ class _ChapterState extends State<_Chapter> {
   void start(Enemy enemy, {bool retry = false}) =>
       edit(() => c.begin(enemy, retry: retry));
   Future<void> abandon() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Return to the hangar?'),
-        content: Text(
-          step == StepId.fight && c.fight!.foe != 0
-              ? 'Restart this encounter from its checkpoint. Your scrap, parts and combos stay in storage.'
-              : 'Your progress and salvage will be waiting when you leave the hangar.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Stay'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Dock'),
-          ),
-        ],
-      ),
-    );
-    if (mounted && yes == true) {
-      edit(c.dock);
+    if (!c.fight!.over) {
+      final yes = await _prompt(
+        context,
+        'Return to the hangar?',
+        'You’ll restart this fight from its checkpoint. You keep your scrap, parts and combos.',
+        'Dock',
+        cancel: 'Stay',
+      );
+      if (!mounted || yes != true) return;
     }
+    edit(c.dock);
   }
 
   String get location => _location(step);
@@ -339,20 +326,12 @@ class _ChapterState extends State<_Chapter> {
           maintainAnimation: true,
           maintainState: true,
           child: TextButton(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('Chapter 2: The Silent City'),
-                content: const Text(
-                  'Platform 03\nEvacuation unit still transmitting.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Close'),
-                  ),
-                ],
-              ),
+            onPressed: () => _prompt(
+              context,
+              'Chapter 2: The Silent City',
+              'Platform 03\nEvacuation unit still transmitting.',
+              'Close',
+              icon: Part.drive,
             ),
             child: const Text('View signal'),
           ),
@@ -375,65 +354,56 @@ class _ChapterState extends State<_Chapter> {
   };
 
   void workshop() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: ink,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              heading('Workshop', stat: '${c.scrap} scrap'),
-              const Text(
-                'Fit one part for the route and reactor. Needle uses standard gear. Built parts stay in storage.',
-              ),
-              for (final k in Kit.values)
-                if (k == Kit.standard || c.blueprints.contains(k))
-                  module(
-                    part(k),
-                    '${k.title}: ${k == c.fitted ? "Fitted" : "Fit"}',
-                    effect(k),
-                    accent: k == c.fitted ? gold : cyan,
-                    onTap: () {
-                      edit(() => c.fitted = k);
-                      Navigator.pop(ctx);
-                    },
-                  )
-                else if (c.available(k))
-                  module(
-                    part(k),
-                    'Build ${k.title}: ${Campaign.buildCost} scrap',
-                    effect(k),
-                    accent: c.scrap >= Campaign.buildCost ? gold : mist,
-                    onTap: c.scrap < Campaign.buildCost
-                        ? null
-                        : () {
-                            edit(() => c.buildPart(k));
-                            Navigator.pop(ctx);
-                          },
-                  )
-                else
-                  module(Part.lock, k.title, switch (k) {
-                    Kit.drill => 'Scrap Clasp in the maintenance shaft.',
-                    Kit.armour => 'Scrap Siphon in the flooded conduit.',
-                    _ => 'Scrap either route enemy.',
-                  }, accent: mist),
-              if (c.wrecks.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                heading('Wreck records', stat: '${c.wrecks.length} of 4'),
-                for (final enemy in c.wrecks)
-                  module(Part.gear, enemy.title, enemy.record),
-              ],
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Close'),
-              ),
-            ],
+    _sheet(
+      context,
+      'WORKSHOP',
+      Part.gear,
+      (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Fit one part for the route and reactor. Needle uses standard gear. Built parts stay in storage.',
           ),
-        ),
+          for (final k in Kit.values)
+            if (k == Kit.standard || c.blueprints.contains(k))
+              module(
+                part(k),
+                '${k.title}: ${k == c.fitted ? "Fitted" : "Fit"}',
+                effect(k),
+                accent: k == c.fitted ? gold : cyan,
+                onTap: () {
+                  edit(() => c.fitted = k);
+                  Navigator.pop(ctx);
+                },
+              )
+            else if (c.available(k))
+              module(
+                part(k),
+                'Build ${k.title}: ${Campaign.buildCost} scrap',
+                effect(k),
+                accent: c.scrap >= Campaign.buildCost ? gold : mist,
+                onTap: c.scrap < Campaign.buildCost
+                    ? null
+                    : () {
+                        edit(() => c.buildPart(k));
+                        Navigator.pop(ctx);
+                      },
+              )
+            else
+              module(Part.lock, k.title, switch (k) {
+                Kit.drill => 'Scrap Clasp in the maintenance shaft.',
+                Kit.armour => 'Scrap Siphon in the flooded conduit.',
+                _ => 'Scrap either route enemy.',
+              }, accent: mist),
+          if (c.wrecks.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            heading('Wreck records', stat: '${c.wrecks.length} of 4'),
+            for (final enemy in c.wrecks)
+              module(Part.gear, enemy.title, enemy.record),
+          ],
+        ],
       ),
+      stat: '${c.scrap} scrap',
     );
   }
 
@@ -636,16 +606,11 @@ class _ChapterState extends State<_Chapter> {
       case StepId.gantry:
         return [
           heading('Recover one part', stat: '${c.scrap} scrap'),
-          module(
-            Part.gear,
-            '${c.route.title} scrapped: +${c.route.scrap}',
-            c.route.record,
-          ),
-          const SizedBox(height: 8),
           Text(
             c.options.every(c.blueprints.contains)
                 ? 'All parts stored. Tap one to fit it for free.'
                 : 'Tap a part to keep it and fit it for free.',
+            style: const TextStyle(color: mist, fontSize: 16),
           ),
           for (final k in c.options)
             module(
@@ -655,6 +620,37 @@ class _ChapterState extends State<_Chapter> {
               accent: gold,
               onTap: () => edit(() => c.recover(k)),
             ),
+          const SizedBox(height: 14),
+          const Divider(color: bezel),
+          Row(
+            spacing: 8,
+            children: [
+              const MechIcon(Part.wreck, tint: cyan, size: 23),
+              Expanded(
+                flex: 2,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: label(
+                    '${c.route.title} scrapped',
+                    color: cyan,
+                    size: 16,
+                  ),
+                ),
+              ),
+              Flexible(
+                child: label(
+                  '+${c.route.scrap} scrap',
+                  color: gold,
+                  size: 16,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            c.route.record,
+            style: const TextStyle(color: mist, height: 1.25, fontSize: 15),
+          ),
         ];
       case StepId.ring:
         return [

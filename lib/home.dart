@@ -23,24 +23,13 @@ class _HomeState extends State<_Home> {
 
   Future<void> launch({required bool fresh}) async {
     if (fresh && saved != null) {
-      final replace = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Start a new game?'),
-          content: const Text(
-            'This replaces your campaign, including recovered blueprints and the Gravity lens.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Replace save'),
-            ),
-          ],
-        ),
+      final replace = await _prompt(
+        context,
+        'Start a new game?',
+        'This replaces your campaign, including recovered blueprints and the Gravity lens.',
+        'Replace save',
+        cancel: 'Cancel',
+        icon: Part.wreck,
       );
       if (!mounted || replace != true) return;
     }
@@ -64,53 +53,50 @@ class _HomeState extends State<_Home> {
     if (mounted) setState(() => saved = readSave());
   }
 
-  void settings() => showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: ink,
-    builder: (ctx) => StatefulBuilder(
+  void settings() => _sheet(
+    context,
+    'SETTINGS',
+    Part.gear,
+    (ctx) => StatefulBuilder(
       builder: (ctx, update) {
         Widget toggle(String key, String title, String hint, bool fallback) =>
             SwitchListTile(
-              title: Text(title),
-              subtitle: Text(hint),
+              contentPadding: EdgeInsets.zero,
+              activeTrackColor: cyan,
+              title: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: cream,
+                ),
+              ),
+              subtitle: Text(
+                hint,
+                style: const TextStyle(fontSize: 15, color: mist),
+              ),
               value: prefs.getBool(key) ?? fallback,
               onChanged: (value) {
                 prefs.setBool(key, value);
                 update(() {});
               },
             );
-        return SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  title: Align(
-                    alignment: Alignment.centerLeft,
-                    child: label('SETTINGS', big: true, size: 28),
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Close',
-                    icon: const MechIcon(Part.close),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ),
-                toggle(
-                  _tipsKey,
-                  'Tutorial tips',
-                  'Show guidance during the first battle.',
-                  true,
-                ),
-                toggle(
-                  _forecastKey,
-                  'Enemy forecast',
-                  'Start battles with the next move visible.',
-                  false,
-                ),
-                const SizedBox(height: 16),
-              ],
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            toggle(
+              _tipsKey,
+              'Tutorial tips',
+              'Show guidance during the first battle.',
+              true,
             ),
-          ),
+            toggle(
+              _forecastKey,
+              'Enemy forecast',
+              'Start battles with the next move visible.',
+              false,
+            ),
+          ],
         );
       },
     ),

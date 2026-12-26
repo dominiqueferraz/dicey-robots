@@ -13,6 +13,7 @@ import 'needle_tutorial.dart';
 
 part 'chapter_ui.dart';
 part 'home.dart';
+part 'dialogs.dart';
 part 'power_ui.dart';
 part 'robot_profile.dart';
 part 'routines.dart';
@@ -255,22 +256,13 @@ class _BoardState extends State<Board> {
 
   Future<void> restart() async {
     if (!s.over &&
-        await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Restart this duel?'),
-                content: const Text('Your current fight will be lost.'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Keep playing'),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Restart'),
-                  ),
-                ],
-              ),
+        await _prompt(
+              context,
+              'Restart this duel?',
+              'Your current fight will be lost.',
+              'Restart',
+              cancel: 'Keep playing',
+              icon: Part.wreck,
             ) !=
             true) {
       return;
@@ -402,149 +394,158 @@ class _BoardState extends State<Board> {
     );
   }
 
+  Widget hangarButton(VoidCallback onPressed) => FilledButton.icon(
+    onPressed: onPressed,
+    style: FilledButton.styleFrom(
+      backgroundColor: panel,
+      foregroundColor: cream,
+      minimumSize: const Size.fromHeight(50),
+      side: const BorderSide(color: blue, width: 2),
+      shape: const BeveledRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(8)),
+      ),
+      textStyle: const TextStyle(
+        fontFamily: 'Barlow',
+        fontWeight: FontWeight.w700,
+        fontSize: 17,
+      ),
+    ),
+    icon: const Icon(Icons.warehouse_outlined, color: cyan),
+    label: const Text('Return to hangar'),
+  );
+
   void guide() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: ink,
-      isScrollControlled: true,
-      builder: (sheet) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    Widget entry(Widget icon, String name, VoidCallback open) => ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      leading: icon,
+      title: Text(
+        name,
+        style: const TextStyle(
+          color: cream,
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_right, color: cyan),
+      onTap: () {
+        Navigator.pop(context);
+        open();
+      },
+    );
+    _sheet(
+      context,
+      'Battle menu',
+      Part.gear,
+      (sheet) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (s.enemy == Enemy.needle)
+            entry(
+              const MechIcon(Part.die),
+              tips ? 'Hide tutorial tips' : 'Show tutorial tips',
+              () {
+                setState(() => tips = !tips);
+                widget.prefs?.setBool(_tipsKey, tips);
+              },
+            ),
+          entry(const MechIcon(Part.drive), 'Combo guide', finishers),
+          entry(
+            const MechIcon(Part.gear),
+            '${s.unit.title} profile',
+            () => showRobotProfile(context, s.unit, fight: s),
+          ),
+          if (widget.home != null)
+            entry(
+              const Icon(Icons.home_rounded, color: cyan),
+              'Home',
+              widget.home!,
+            ),
+          if (widget.abandon != null)
+            hangarButton(() {
+              Navigator.pop(sheet);
+              widget.abandon!();
+            }),
+          const Divider(color: bezel),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: label('Battle guide', size: 23, big: true, color: gold),
+          ),
+          for (final (icon, tip) in [
+            if (s.campaign)
+              (
+                Part.gear,
+                'Scrap each victory. Keep one free part after the shaft or conduit. Spend ${Campaign.buildCost} scrap in the workshop to build another. Return to the hangar to change units at a checkpoint.',
+              ),
+            if (s.enemy == Enemy.needle)
+              (
+                Part.shield,
+                'Block Probe with a 6 in ${s.weaponName(Bay.shield)}. Check Combos for your equipped patterns.',
+              ),
+            if (s.enemy == Enemy.collector)
+              (Part.strike, 'After Drop, attacks gain 3 damage.'),
+            if (s.campaign)
+              (
+                Part.drive,
+                '${s.unit.core}: ${s.unit.effect} Tap Power to use it. Undo removes it before Attack spends the charge. Moving dice keeps it active. Tuning or rerolling cancels it.',
+              ),
+            (
+              Part.strike,
+              'The orange burst shows damage after defenses. Tap ${s.enemy.title}’s bubble to see its original attack and next move.',
+            ),
+            (
+              Part.guard,
+              'Teal shields show your block and ${s.enemy.title}’s guard. Guard reduces ${s.weaponName(Bay.fist)} damage. You strike first.',
+            ),
+            (
+              Part.die,
+              'Tap a die, then a weapon. Or drag it there. Tap a loaded die to return it.',
+            ),
+            (
+              Part.lock,
+              'Load dice to keep them, or select a die and tap Hold. Reroll the rest twice per turn. Tap Release to unhold.',
+            ),
+            (
+              Part.gear,
+              'Adjust a selected die with − or +. You get ${s.campaign && s.unit == Chassis.magpie ? 'three' : 'two'} steps per turn. Undo a step to get it back.',
+            ),
+            (
+              Part.rail,
+              '${s.weaponName(Bay.cannon)} needs ${s.kit == Kit.light ? 3 : 4} or higher and ignores guard. ${s.weaponName(Bay.shield)} blocks incoming damage.',
+            ),
+            (
+              Part.hammer,
+              'White dice match loaded faces. Gray dice show what to add. ${s.comboHelp}',
+            ),
+            (
+              Part.jab,
+              'Unused dice keep their values. The small dice below your hand replace spent dice from left to right.',
+            ),
+          ])
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  label('Turn ${s.turn + 1}', size: 22),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.pop(sheet),
-                    icon: const MechIcon(Part.close),
+                  MechIcon(icon),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      tip,
+                      style: const TextStyle(fontSize: 16, color: cream),
+                    ),
                   ),
                 ],
               ),
-              if (s.enemy == Enemy.needle)
-                TextButton.icon(
-                  onPressed: () {
-                    Navigator.pop(sheet);
-                    setState(() => tips = !tips);
-                    widget.prefs?.setBool(_tipsKey, tips);
-                  },
-                  icon: const MechIcon(Part.die),
-                  label: Text(
-                    tips ? 'Hide tutorial tips' : 'Show tutorial tips',
-                  ),
-                ),
-              TextButton.icon(
-                onPressed: () {
-                  Navigator.pop(sheet);
-                  finishers();
-                },
-                icon: const MechIcon(Part.drive),
-                label: label('Combo guide', size: 16),
-              ),
-              TextButton.icon(
-                onPressed: () {
-                  Navigator.pop(sheet);
-                  showRobotProfile(context, s.unit, fight: s);
-                },
-                icon: const MechIcon(Part.gear),
-                label: label('${s.unit.title} profile', size: 16),
-              ),
-              for (final (icon, tip) in [
-                if (s.campaign)
-                  (
-                    Part.gear,
-                    'Scrap each victory. Keep one free part after the shaft or conduit. Spend ${Campaign.buildCost} scrap in the workshop to build another. Return to the hangar to change units at a checkpoint.',
-                  ),
-                if (s.enemy == Enemy.needle)
-                  (
-                    Part.shield,
-                    'Block Probe with a 6 in ${s.weaponName(Bay.shield)}. Check Combos for your equipped patterns.',
-                  ),
-                if (s.enemy == Enemy.collector)
-                  (Part.strike, 'After Drop, attacks gain 3 damage.'),
-                if (s.campaign)
-                  (
-                    Part.drive,
-                    '${s.unit.core}: ${s.unit.effect} Tap Power to use it. Undo removes it before Attack spends the charge. Moving dice keeps it active. Tuning or rerolling cancels it.',
-                  ),
-                (
-                  Part.strike,
-                  'The orange burst shows damage after defenses. Tap ${s.enemy.title}’s bubble to see its original attack and next move.',
-                ),
-                (
-                  Part.guard,
-                  'Teal shields show your block and ${s.enemy.title}’s guard. Guard reduces ${s.weaponName(Bay.fist)} damage. You strike first.',
-                ),
-                (
-                  Part.die,
-                  'Tap a die, then a weapon. Or drag it there. Tap a loaded die to return it.',
-                ),
-                (
-                  Part.lock,
-                  'Load dice to keep them, or select a die and tap Hold. Reroll the rest twice per turn. Tap Release to unhold.',
-                ),
-                (
-                  Part.gear,
-                  'Adjust a selected die with − or +. You get ${s.campaign && s.unit == Chassis.magpie ? 'three' : 'two'} steps per turn. Undo a step to get it back.',
-                ),
-                (
-                  Part.rail,
-                  '${s.weaponName(Bay.cannon)} needs ${s.kit == Kit.light ? 3 : 4} or higher and ignores guard. ${s.weaponName(Bay.shield)} blocks incoming damage.',
-                ),
-                (
-                  Part.hammer,
-                  'White dice match loaded faces. Gray dice show what to add. ${s.comboHelp}',
-                ),
-                (
-                  Part.jab,
-                  'Unused dice keep their values. The small dice below your hand replace spent dice from left to right.',
-                ),
-              ])
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      MechIcon(icon),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Text(
-                          tip,
-                          style: const TextStyle(fontSize: 16, color: cream),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: 14),
-              if (widget.home != null)
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(sheet);
-                    widget.home!();
-                  },
-                  child: const Text('Home'),
-                ),
-              if (widget.abandon != null)
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(sheet);
-                    widget.abandon!();
-                  },
-                  child: const Text('Return to hangar'),
-                ),
-              action('RESTART DUEL', () {
-                Navigator.pop(sheet);
-                restart();
-              }),
-            ],
-          ),
-        ),
+            ),
+          const SizedBox(height: 14),
+          action('RESTART DUEL', () {
+            Navigator.pop(sheet);
+            restart();
+          }),
+        ],
       ),
+      stat: 'Turn ${s.turn + 1}',
     );
   }
 
@@ -1055,102 +1056,89 @@ class _BoardState extends State<Board> {
 
   void finishers() {
     final patterns = s.patterns;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: ink,
-      builder: (sheet) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: label('Combos', size: 24),
+    _sheet(
+      context,
+      'Combos',
+      Part.hammer,
+      (sheet) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${s.comboHelp} Each combo fires once per fight.${s.campaign ? ' Swap in the hangar or between battles.' : ''}',
+            style: const TextStyle(color: mist, fontSize: 15),
+          ),
+          const SizedBox(height: 12),
+          for (final f in s.deck)
+            Builder(
+              builder: (_) {
+                final spent = s.used.contains(f),
+                    ready = patterns.containsKey(f) && !spent,
+                    active = s.activeCombos.contains(f);
+                return ListTile(
+                  leading: SizedBox(
+                    width: 69,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        MechIcon(comboPart(f), size: 25),
+                        DicePattern.preview(
+                          f,
+                          spent ? null : patterns[f],
+                          spent ? const [] : s.loaded().toList(),
+                          signature: s.combo(f).faces,
+                          active: active,
+                          ready: ready,
+                        ),
+                      ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.pop(sheet),
-                    icon: const MechIcon(Part.close),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    s.combo(f).title,
+                    style: TextStyle(
+                      color: ready ? gold : cream,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ],
-              ),
-              Text(
-                '${s.comboHelp} Each combo fires once per fight.${s.campaign ? ' Swap in the hangar or between battles.' : ''}',
-                style: const TextStyle(color: mist, fontSize: 15),
-              ),
-              const SizedBox(height: 12),
-              for (final f in s.deck)
-                Builder(
-                  builder: (_) {
-                    final spent = s.used.contains(f),
-                        ready = patterns.containsKey(f) && !spent,
-                        active = s.activeCombos.contains(f);
-                    return ListTile(
-                      leading: SizedBox(
-                        width: 69,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            MechIcon(comboPart(f), size: 25),
-                            DicePattern.preview(
-                              f,
-                              spent ? null : patterns[f],
-                              spent ? const [] : s.loaded().toList(),
-                              signature: s.combo(f).faces,
-                              active: active,
-                              ready: ready,
-                            ),
-                          ],
-                        ),
-                      ),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        s.combo(f).title,
-                        style: TextStyle(
-                          color: ready ? gold : cream,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      subtitle: Text(
-                        '${s.need(f)}: ${s.combo(f).effect}',
-                        style: const TextStyle(color: mist),
-                      ),
-                      trailing: spent
-                          ? label('Used', color: mist)
-                          : ready
-                          ? label(active ? 'Skip' : 'Use', color: gold)
-                          : const MechIcon(Part.lock, size: 22),
-                      onTap: ready
-                          ? () {
-                              Navigator.pop(sheet);
-                              choose(f);
-                            }
-                          : null,
-                    );
-                  },
-                ),
-            ],
-          ),
-        ),
+                  subtitle: Text(
+                    '${s.need(f)}: ${s.combo(f).effect}',
+                    style: const TextStyle(color: mist),
+                  ),
+                  trailing: spent
+                      ? label('Used', color: mist)
+                      : ready
+                      ? label(active ? 'Skip' : 'Use', color: gold)
+                      : const MechIcon(Part.lock, size: 22),
+                  onTap: ready
+                      ? () {
+                          Navigator.pop(sheet);
+                          choose(f);
+                        }
+                      : null,
+                );
+              },
+            ),
+        ],
       ),
     );
   }
 
+  Widget actionPlate(Color color, Widget face, {bool square = false}) =>
+      Container(
+        height: 54,
+        width: square ? 54 : null,
+        alignment: Alignment.center,
+        decoration: armor(color, radius: 14),
+        child: face,
+      );
+
   Widget action(String title, VoidCallback onTap) => tap(
     title,
     onTap,
-    Container(
-      height: 54,
-      alignment: Alignment.center,
-      decoration: armor(orange, radius: 14),
-      child: buttonFace(label(title, size: 19, color: ink), side: 8),
+    actionPlate(
+      orange,
+      buttonFace(label(title, size: 19, color: ink), side: 8),
     ),
   );
 
@@ -1765,23 +1753,21 @@ class _BoardState extends State<Board> {
           ),
         ),
         ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: budget),
-          child: Stack(
-            children: [
-              IgnorePointer(
-                ignoring: s.over,
-                child: SizedBox(
-                  width: width,
-                  child: FittedBox(
+          constraints: BoxConstraints(
+            maxHeight: s.over && !sideDeck
+                ? max(budget, min(340.0, size.height * .66))
+                : budget,
+          ),
+          child: SizedBox(
+            width: width,
+            child: s.over
+                ? _outcome()
+                : FittedBox(
                     child: SizedBox(
                       width: deckWidth,
                       child: controls(deckWidth, budget),
                     ),
                   ),
-                ),
-              ),
-              if (s.over) _outcome(),
-            ],
           ),
         ),
       ],
@@ -1827,91 +1813,137 @@ class _BoardState extends State<Board> {
     ],
   );
 
-  Widget _outcome() => Positioned.fill(
-    child: ColoredBox(
-      color: ink,
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (!s.campaign || s.hp == 0) ...[
-                label(
-                  s.foe == 0 ? 'YOU WIN' : 'SCRAPPED',
-                  size: 42,
-                  big: true,
-                  color: gold,
-                ),
-                const SizedBox(height: 12),
-                label('Duel ended in ${s.turn} turns'),
-                const SizedBox(height: 12),
-              ],
-              if (!s.campaign)
-                action('FIGHT AGAIN', restart)
-              else ...[
-                if (s.foe == 0) ...[
-                  label(
-                    'VICTORY: ${s.turn} TURNS',
-                    size: 24,
-                    big: true,
-                    color: gold,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      switch (s.enemy) {
-                        Enemy.needle => 'The fallen lens points down. Something is dismantling the reactor.',
-                        Enemy.clasp => 'A lift bell rings. The doors open on an empty shaft.',
-                        Enemy.siphon => 'The pumps stop. A voice comes through the flooded cable.',
-                        Enemy.collector =>
-                          'The last bolt falls. The station lights come on.',
-                        Enemy.duel => '',
-                      },
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: cream,
-                        fontSize: 16,
-                        height: 1.15,
+  Widget _outcome() {
+    final won = s.foe == 0;
+    final enemy = s.enemy;
+    final story = switch (s.enemy) {
+      Enemy.needle =>
+        'The fallen lens points down. Something is dismantling the reactor.',
+      Enemy.clasp => 'A lift bell rings. The doors open on an empty shaft.',
+      Enemy.siphon =>
+        'The pumps stop. A voice comes through the flooded cable.',
+      Enemy.collector => 'The last bolt falls. The station lights come on.',
+      Enemy.duel => '',
+    };
+    final reward = switch (enemy) {
+      Enemy.needle => 'Reactor map',
+      Enemy.collector => 'Gravity lens',
+      _ => 'Choose a part',
+    };
+    return Container(
+      decoration: BoxDecoration(
+        color: field,
+        border: Border(top: BorderSide(color: won ? gold : orange, width: 3)),
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Semantics(
+                      header: true,
+                      child: label(
+                        won ? (s.campaign ? 'VICTORY' : 'YOU WIN') : 'SCRAPPED',
+                        size: 40,
+                        big: true,
+                        color: won ? gold : orange,
                       ),
                     ),
                   ),
-                  label(
-                    '+${s.enemy.scrap} scrap: ${switch (s.enemy) {
-                      Enemy.needle => 'Reactor map',
-                      Enemy.collector => 'Gravity lens',
-                      _ => 'Choose a part',
-                    }}',
-                    color: cyan,
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                if (s.hp == 0)
-                  label(
-                    '${s.enemy.moves[(s.turn - 1) % s.enemy.moves.length].title}, lost ${s.lastLoss} hull',
-                  ),
-                action(
-                  s.hp == 0
-                      ? 'RETRY ${s.enemy.title.toUpperCase()}'
-                      : 'SCRAP ${s.enemy.title.toUpperCase()}',
-                  s.hp == 0 ? widget.retry! : widget.advance!,
                 ),
-                if (s.hp == 0 && widget.refit != null)
-                  TextButton(
-                    onPressed: widget.refit,
-                    child: const Text('Refit'),
-                  ),
-                TextButton(
-                  onPressed: widget.abandon,
-                  child: const Text('Return to hangar'),
+                label(
+                  '${s.turn} ${s.turn == 1 ? "TURN" : "TURNS"}',
+                  color: mist,
                 ),
               ],
+            ),
+            if (s.campaign) ...[
+              const SizedBox(height: 6),
+              Text(
+                won
+                    ? story
+                    : '${enemy.moves[(s.turn - 1) % enemy.moves.length].title} took ${s.lastLoss} hull.',
+                style: const TextStyle(
+                  color: cream,
+                  fontSize: 17,
+                  height: 1.22,
+                ),
+              ),
+              if (won)
+                Container(
+                  margin: const EdgeInsets.only(top: 14),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 12,
+                  ),
+                  decoration: armor(displayGlass, border: bezel),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      const MechIcon(Part.wreck, tint: gold, size: 28),
+                      Flexible(
+                        child: label(
+                          '+${enemy.scrap} scrap',
+                          color: gold,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(
+                        height: 24,
+                        child: VerticalDivider(color: bezel),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: label(reward, color: cyan, size: 17),
+                      ),
+                    ],
+                  ),
+                ),
             ],
-          ),
+            const SizedBox(height: 14),
+            if (!s.campaign)
+              action('FIGHT AGAIN', restart)
+            else ...[
+              Row(
+                spacing: 8,
+                children: [
+                  if (widget.abandon != null)
+                    actionPlate(
+                      cyan,
+                      IconButton(
+                        tooltip: 'Return to hangar',
+                        onPressed: widget.abandon,
+                        padding: const EdgeInsets.only(bottom: 2),
+                        icon: const Icon(
+                          Icons.warehouse_outlined,
+                          color: ink,
+                          size: 28,
+                        ),
+                      ),
+                      square: true,
+                    ),
+                  Expanded(
+                    child: action(
+                      '${won ? "SCRAP" : "RETRY"} ${enemy.title.toUpperCase()}',
+                      won ? widget.advance! : widget.retry!,
+                    ),
+                  ),
+                ],
+              ),
+              if (!won && widget.refit != null)
+                TextButton(onPressed: widget.refit, child: const Text('Refit')),
+            ],
+          ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 const examples = <Finish, List<int>>{

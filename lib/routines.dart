@@ -19,7 +19,9 @@ void showRoutines(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: ink,
+    backgroundColor: field,
+    shape: _plateShape,
+    clipBehavior: Clip.antiAlias,
     builder: (sheet) => SafeArea(
       top: false,
       child: StatefulBuilder(
@@ -153,33 +155,11 @@ void showRoutines(
             heightFactor: .94,
             child: Column(
               children: [
-                Container(
-                  color: sky,
-                  padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: label(
-                            '${unit.title.toUpperCase()} COMBOS',
-                            big: true,
-                            size: 27,
-                          ),
-                        ),
-                      ),
-                      label(
-                        '${deck.length + spare.length} of ${campaign.library.length}',
-                        color: cyan,
-                        size: 16,
-                      ),
-                      IconButton(
-                        tooltip: 'Close',
-                        onPressed: () => Navigator.pop(sheet),
-                        icon: const MechIcon(Part.close),
-                      ),
-                    ],
-                  ),
+                _panelHeader(
+                  '${unit.title.toUpperCase()} COMBOS',
+                  stat:
+                      '${deck.length + spare.length} of ${campaign.library.length}',
+                  close: () => Navigator.pop(sheet),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
