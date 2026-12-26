@@ -123,7 +123,11 @@ void main() {
       addTearDown(tester.view.reset);
       final campaign = Campaign()..step = StepId.hangar;
       String? saved;
-      for (final size in [const Size(320, 568), const Size(390, 844)]) {
+      for (final size in const [
+        Size(320, 568),
+        Size(390, 844),
+        Size(768, 1024),
+      ]) {
         tester.view.physicalSize = size;
         await tester.pumpWidget(
           ChapterApp(

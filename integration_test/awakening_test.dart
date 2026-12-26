@@ -57,7 +57,12 @@ void main() {
     ]) {
       await press(find.text(action));
     }
-    await press(find.text('Anvil'));
+    final scene = tester.getRect(find.byType(Arena));
+    for (final unit in ['Spark', 'Anvil']) {
+      await tester.tap(find.text(unit));
+      await pumpTransition(tester);
+      expect(tester.getRect(find.byType(Arena)), scene);
+    }
     await tester.pump(const Duration(milliseconds: 350));
     final preview = await waitReady();
     expect(preview.game.yard.robots, hasLength(3));
@@ -75,7 +80,7 @@ void main() {
     await tester.longPress(find.byKey(const ValueKey('inspect-anvil')));
     await pumpTransition(tester);
     expect(find.text('Reinforced'), findsOneWidget);
-    expect(find.text(Chassis.anvil.trait), findsNWidgets(2));
+    expect(find.text(Chassis.anvil.trait), findsOneWidget);
     await press(find.byTooltip('Close'));
     await press(find.text('Wake Anvil'));
     await press(find.text('Scan the roof'));

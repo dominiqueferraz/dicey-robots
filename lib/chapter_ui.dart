@@ -557,7 +557,7 @@ class _ChapterState extends State<_Chapter> {
                       .join(': '),
                   switch (u) {
                     Chassis.magpie => 'First tune free',
-                    Chassis.anvil => u.trait,
+                    Chassis.anvil => 'Carry over up to 4 block',
                     Chassis.spark => 'Stack combos. Pair +2 damage',
                   },
                   onTap: () => showRobotProfile(
