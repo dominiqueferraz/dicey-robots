@@ -449,7 +449,7 @@ class _ChapterState extends State<_Chapter> {
     final count = c.library.where(c.unlocked).length;
     final rewards = switch (step) {
       StepId.route => Campaign.needleRewards,
-      StepId.gantry => [
+      StepId.ring => [
         ...(c.route == Enemy.clasp
             ? Campaign.shaftRewards
             : Campaign.conduitRewards),
@@ -634,40 +634,27 @@ class _ChapterState extends State<_Chapter> {
           button('Face ${enemy.title}', () => start(enemy)),
         ];
       case StepId.gantry:
-        if (c.salvage == null) {
-          return [
-            heading('Recover one part', stat: '${c.scrap} scrap'),
-            module(
-              Part.gear,
-              '${c.route.title} scrapped: +${c.route.scrap}',
-              c.route.record,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              c.options.every(c.blueprints.contains)
-                  ? 'All parts stored. Tap one to fit it for free.'
-                  : 'Tap a part to keep it and fit it for free.',
-            ),
-            for (final k in c.options)
-              module(
-                part(k),
-                c.blueprints.contains(k) ? '${k.title}: Owned' : k.title,
-                effect(k),
-                accent: gold,
-                onTap: () => edit(() => c.recover(k)),
-              ),
-          ];
-        }
         return [
-          heading(
-            'Loadout',
-            stat: '${u.hull + (c.fitted == Kit.plate ? 8 : 0)} HP',
+          heading('Recover one part', stat: '${c.scrap} scrap'),
+          module(
+            Part.gear,
+            '${c.route.title} scrapped: +${c.route.scrap}',
+            c.route.record,
           ),
-          workshopButton(),
-          module(part(c.fitted), 'Equipped', effect(c.fitted)),
-          module(Part.drive, '${u.core}   ×1', u.effect, accent: gold),
-          routineButton(),
-          button('Approach reactor', () => go(StepId.ring)),
+          const SizedBox(height: 8),
+          Text(
+            c.options.every(c.blueprints.contains)
+                ? 'All parts stored. Tap one to fit it for free.'
+                : 'Tap a part to keep it and fit it for free.',
+          ),
+          for (final k in c.options)
+            module(
+              part(k),
+              c.blueprints.contains(k) ? '${k.title}: Owned' : k.title,
+              effect(k),
+              accent: gold,
+              onTap: () => edit(() => c.recover(k)),
+            ),
         ];
       case StepId.ring:
         return [
@@ -678,19 +665,11 @@ class _ChapterState extends State<_Chapter> {
             'After Drop, attacks gain 3.',
             accent: signal,
           ),
-          Row(
-            children: [
-              TextButton(
-                onPressed: () => go(StepId.gantry),
-                child: label('Refit', color: cyan, size: 16),
-              ),
-              Expanded(
-                child: button(
-                  'Defend the reactor',
-                  () => start(Enemy.collector, retry: c.fight != null),
-                ),
-              ),
-            ],
+          workshopButton(),
+          routineButton(),
+          button(
+            'Defend the reactor',
+            () => start(Enemy.collector, retry: c.fight != null),
           ),
         ];
       case StepId.lens:
@@ -733,7 +712,7 @@ class _ChapterState extends State<_Chapter> {
         advance: () => edit(c.victory),
         abandon: abandon,
         retry: () => start(f.enemy, retry: true),
-        refit: f.enemy == Enemy.collector ? () => go(StepId.gantry) : null,
+        refit: f.enemy == Enemy.collector ? () => go(StepId.ring) : null,
       );
     }
 

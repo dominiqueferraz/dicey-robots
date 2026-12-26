@@ -2,7 +2,7 @@
 
 [Campaign design](game-design.md) — First playable expedition
 
-**Build notes.** The playable chapter uses tap-through illustrations in the duel renderer. The shot list and inspection gestures below describe the intended direction. The current hangar uses three named selection buttons and distinct wake poses. Route tabs preview the shaft or conduit, salvage and the first two moves. Each fight keeps the location shown in its preview. Text and die highlights guide the first turns. The gantry shows equipped effects and core charge. Power is available from the first fight. The city signal previews Chapter 2. Cinematic staging, unique inspection gestures and a dedicated archive remain design targets.
+**Build notes.** The playable chapter uses tap-through illustrations in the duel renderer. The shot list and inspection gestures below describe the intended direction. The current hangar uses three named selection buttons and distinct wake poses. Route tabs preview the shaft or conduit, salvage and the first two moves. Each fight keeps the location shown in its preview. Text and die highlights guide the first turns. The reactor briefing shows the fitted part and offers Workshop and Swap combos. Power is available from the first fight. The city signal previews Chapter 2. Cinematic staging, unique inspection gestures and a dedicated archive remain design targets.
 
 **Mission** — Bring the defence facility back online before the invaders strip its reactor.
 
@@ -78,7 +78,7 @@ Every robot keeps five equipped routines. The three sets of starting attacks abo
 | First recovered part | Overload (Large Straight), Flurry (Three of a Kind for Magpie and Anvil) |
 | Collector | The routines from the other route |
 
-Choose **Swap combos** in the hangar, at route choice or during refit. Select a slot and tap a replacement. It saves immediately. The displaced routine returns to the list. Each robot remembers its own five unique choices across expeditions. The library is shared across the campaign. A new game resets it. No swaps during a duel. A retry restores all five uses.
+Choose **Swap combos** in the hangar, at route choice or at the reactor. Select a slot and tap a replacement. It saves immediately. The displaced routine returns to the list. Each robot remembers its own five unique choices across expeditions. The library is shared across the campaign. A new game resets it. No swaps during a duel. A retry restores all five uses.
 
 Each face routine triggers on one or more matching loaded dice. Patch repairs 4 hull per one before incoming damage, up to maximum hull. It stays unused at full hull. Barrier adds 4 block per two. Rewire adds one tuning step per three for the next turn only. Boost adds 4 melee per four before guard. Breach adds 5 piercing damage per five. Impact adds 6 damage per six.
 
@@ -148,11 +148,11 @@ Both fights start with a fresh bag, all five routines and one core charge. On th
 
 A gantry lifts the wreck. Follow a specific component from the wreck to its new mount. On route A the Sentinel had caught a human maintenance drill in its jaws. On B the Harvester had peeled reactive plates from a bulkhead. This lets the player fit human equipment before alien research is possible.
 
-Clasp and Siphon each yield 2 scrap. Heat from atmospheric entry still glows on Clasp’s shell. Siphon’s scavenging exposes a human evacuation recording in the conduit. Tap one of three parts to store its blueprint and fit it immediately. An owned part is marked and can be refitted. After recovery, use **Workshop** to return to the standard kit or fit any stored part for free. Fit one at a time.
+Clasp and Siphon each yield 2 scrap. Heat from atmospheric entry still glows on Clasp’s shell. Siphon’s scavenging exposes a human evacuation recording in the conduit. Tap one of three parts to store its blueprint and fit it immediately. An owned part is marked and can be refitted. Choosing a part opens the Collector briefing immediately. There, use **Workshop** to return to the standard kit or fit any stored part for free. Fit one at a time.
 
 The workshop also opens at route selection and in the hangar. Spend 4 scrap to build and fit another part from any previously scrapped route enemy. This keeps the first choice meaningful with only 3 scrap before the boss. The Collector yields another 3 scrap and the gravity lens. There is no cost to carry a part into another expedition. Needle always uses the original kit.
 
-**Return to hangar** keeps the current scene, including a pending recovery. During battle it returns to preparation for the breach, route choice or gantry. Choose a chassis and resume. Use **Home** to keep a turn in progress. After the city signal, the main hangar action leads to route choice. Replaying a fight earns scrap again, while retrying a loss or reopening a claimed reward adds nothing.
+**Return to hangar** keeps the current scene, including a pending recovery. During battle it returns to preparation for the breach, route choice or the reactor. Choose a chassis and resume. Use **Home** to keep a turn in progress. After the city signal, the main hangar action leads to route choice. Replaying a fight earns scrap again, while retrying a loss or reopening a claimed reward adds nothing.
 
 | Choice | Mount and rule | Trade-off against the boss |
 | --- | --- | --- |
@@ -161,7 +161,7 @@ The workshop also opens at route selection and in the hangar. Spend 4 scrap to b
 | Either — Light cannon | Replaces the piercing part. Accept 3–6, pierce guard, add 1 once if loaded. | Threes become useful during heavy guard. Forgo the route-specific part. |
 | Either — Shield spare | Keep all three original parts. Record its blueprint and fit a spare plate for +8 maximum and current hull while fitted. | More room for mistakes with the familiar socket rules. |
 
-The gantry fully repairs the mecha and displays the core available for the next fight. Show its effect in one sentence and let the player preview a sample use on the fitting screen. This preview never consumes the real charge. The reactor schematic resolves into a live image.
+The gantry fully repairs the mecha. Inspect the robot at the reactor to review its equipment and core before the fight. The reactor schematic resolves into a live image.
 
 ## 5 — First boss — The Collector
 

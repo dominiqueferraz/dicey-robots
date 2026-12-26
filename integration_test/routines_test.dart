@@ -38,7 +38,6 @@ void main() {
     await press(find.bySemanticsLabel('Slot 2, Flash'));
     await press(find.bySemanticsLabel(RegExp('Replace Flash with Rewire')));
     await press(find.byTooltip('Close'));
-    await press(find.text('Approach reactor'));
     await press(find.text('Defend the reactor'));
     final arena = tester.state<ArenaState>(find.byType(Arena));
     for (int i = 0; i < 120 && !arena.ready; i++) {

@@ -53,7 +53,7 @@ class Campaign {
   };
 
   bool buildPart(Kit kit) {
-    const stations = {StepId.hangar, StepId.route, StepId.gantry};
+    const stations = {StepId.hangar, StepId.route, StepId.ring};
     if (!stations.contains(step) ||
         scrap < buildCost ||
         !available(kit) ||
@@ -70,7 +70,7 @@ class Campaign {
     if (step == StepId.fight && fight!.foe == 0) victory();
     checkpoint = switch (step) {
       StepId.fight => switch (fight!.enemy) {
-        Enemy.collector => StepId.gantry,
+        Enemy.collector => StepId.ring,
         Enemy.clasp || Enemy.siphon => StepId.route,
         _ => null,
       },
@@ -193,6 +193,7 @@ class Campaign {
     salvage = fitted = kit;
     blueprints.add(kit);
     _unlocked.addAll(salvageRewards);
+    step = StepId.ring;
   }
 
   String save() => jsonEncode({
@@ -236,6 +237,11 @@ class Campaign {
         c.blueprints.add(Kit.values.byName(k));
       }
       if (j['salvage'] != null) c.salvage = Kit.values.byName(j['salvage']);
+      // Older saves paused at the gantry even after fitting the free part.
+      if (c.salvage != null) {
+        if (c.step == StepId.gantry) c.step = StepId.ring;
+        if (c.checkpoint == StepId.gantry) c.checkpoint = StepId.ring;
+      }
       if (c.step == StepId.fight) {
         c.fight = Fight.restore(j['fight']);
         if (!c.fight!.campaign) c.step = StepId.hangar;

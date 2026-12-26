@@ -42,14 +42,15 @@ void main() {
       await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 10)));
     }
     await press('Drill');
-    await press('Approach reactor');
+    expect(Campaign.restore(save).step, StepId.ring);
+    expect(find.text('Workshop: 3 scrap'), findsOneWidget);
+    expect(find.text('Swap combos'), findsOneWidget);
     await press('Defend the reactor');
     await t.tap(find.byTooltip('Guide and restart'));
     await pumpTransition(t);
     await press('Return to hangar');
     await press('Dock');
-    await press('Resume Assembly gantry');
-    await press('Approach reactor');
+    await press('Resume Reactor');
     await press('Defend the reactor');
     expect(c.fight!.kit, Kit.drill);
     c.fight!.foe = 0;

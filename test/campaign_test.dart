@@ -89,10 +89,12 @@ void main() {
     c.victory();
     c.recover(Kit.drill);
     final old = jsonDecode(c.save()) as Map
+      ..['step'] = 'gantry'
       ..remove('wrecks')
       ..remove('scrap')
       ..remove('checkpoint');
     final restored = Campaign.restore(jsonEncode(old));
+    expect(restored.step, StepId.ring);
     expect(restored.scrap, 3);
     expect(Campaign.restore(restored.save()).scrap, 3);
     expect(restored.fitted, Kit.drill);
@@ -220,7 +222,7 @@ void main() {
       await button('Face Siphon');
       await win();
       await button('Shield spare');
-      await button('Approach reactor');
+      expect(find.text('THE COLLECTOR'), findsOneWidget);
       await button('Defend the reactor');
       await win();
       for (final name in [
