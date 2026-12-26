@@ -121,7 +121,7 @@ void showRoutines(
                     ),
                   ),
                   MechIcon(
-                    available ? Part.advance : Part.lock,
+                    available ? Part.swap : Part.lock,
                     size: 20,
                     tint: available ? gold : mist,
                   ),

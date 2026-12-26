@@ -103,6 +103,7 @@ ShapeDecoration armor(
 
 enum Part {
   advance,
+  swap,
   fist,
   cannon,
   shield,
@@ -253,6 +254,9 @@ class _Stencil extends CustomPainter {
         ]);
         stencil.fillType = PathFillType.evenOdd;
         polygon([16, 11, 20, 16, 15, 20, 12, 15]);
+      case Part.swap:
+        polygon([2, 6, 21, 6, 21, 1, 31, 9, 21, 17, 21, 12, 2, 12]);
+        polygon([30, 26, 11, 26, 11, 31, 1, 23, 11, 15, 11, 20, 30, 20]);
       case Part.advance:
         for (int i = 0; i < 3; i++) {
           final x = 1.0 + i * 9;

@@ -498,7 +498,7 @@ class _ChapterState extends State<_Chapter> {
                 ),
               ),
               label('$count of ${c.library.length}', size: 14, color: cyan),
-              const MechIcon(Part.advance, size: 16),
+              const MechIcon(Part.swap, size: 20),
             ],
           ),
         ),
